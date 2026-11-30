@@ -146,12 +146,12 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.8 DEMO</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.8 DEMO – ingen mappsynkning</b></div>
     </div>
   </div>
   <div class="actions">
       <span class="saveinfo" id="saveInfo">Senast sparat: –</span>
-      <button id="sharedBtn" title="Koppla appen mot den gemensamma SharePoint-mappen – du får en egen datafil och läser in kollegors" style="display:none" onclick="connectFolder()">📁 Anslut gemensam mapp</button>
+<button id="sharedBtn" style="display:none"></button>
       <span class="saveinfo" id="sharedStatus" style="display:none"></span>
       <button id="syncBtn" style="display:none" title="Hämta andras ändringar och spara till filen nu" onclick="syncNow()">🔄 Synka nu</button>
       <button class="ghost" onclick="resetDemo()" title="Tar bort demo-datan och lägger in fräsha exempelprojekt">↻ Demo-data</button>
@@ -238,7 +238,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.8 – DEMO med 36 exempelprojekt</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.8 – DEMO, ingen mappsynkning</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -478,7 +478,7 @@ function sharedUI(){
   if(sb) sb.style.display = sharedDir? "":"none";
   updateSharedStatus();
 }
-async function connectFolder(){
+async function connectFolder(){ toast("\u26a0 Demoversionen \u2013 ingen mappsynkning. Anv\u00e4nd skarpva-versionen f\u00f6r delad mapp."); return;
   if(!canFS){ toast("\u26a0 Din webbl\u00e4sare kan inte spara till mappen. Anv\u00e4nd Chrome/Edge, eller Exportera/Importera."); return; }
   try{
     let namn = "";
@@ -791,7 +791,10 @@ function mergeIntoLocal(src){
   });
   return {added, updated, localNew};
 }
-async function writeSharedNow(force){
+async function writeSharedNow(force){ if(DEMO_LAGE) return; }
+
+const DEMO_LAGE = true;
+async function writeSharedNow2(force){
   if(!sharedDir || !ownEntryName) return;
   try{
     if(!force && dataUnchanged()) return;
@@ -2651,7 +2654,7 @@ try{
   if($("hideAvbrutna")){ $("hideAvbrutna").checked = paAvbr; $("chipAvbrutna").classList.toggle("on", paAvbr); }
   doljEtiketter();
 }catch(e){}
-try{ load(); if(!data.projects || !data.projects.length) seedDemo(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
+try{ try{ localStorage.removeItem("va_reg_dir"); }catch(e){} load(); if(!data.projects || !data.projects.length) seedDemo(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
 console.log('Projektregister v28.8 DEMO startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
@@ -2682,8 +2685,8 @@ try{
   ["dragleave","drop"].forEach(evname=>dz.addEventListener(evname, e=>{ if(evname==="drop"){ csharpDrop(e); } else { dz.classList.remove("hover"); } }));
   dz.addEventListener("click", ()=>connectFolder());
 })();
-autoConnect();
-if(canFS && !data.hintShared){ setTimeout(()=>{ toast("💡 Tips: klicka på 📁 Anslut gemensam mapp (överst) och välj er SharePoint-mapp – du får en egen datafil (projektdata-dittnamn.json) och appen läser automatiskt in kollegors filer. Konfliktkopior skapas inte."); data.hintShared = true; persist(); }, 1500); }
+/* DEMO: autoConnect avst\u00e4ngd */
+data.hintShared = true; /* DEMO: ingen mapp-tips */
 </script>
 </body>
 </html>
