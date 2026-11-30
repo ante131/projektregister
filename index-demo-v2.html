@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v28.5 – DEMO</title>
+<title>Projektregister v28.8 – DEMO</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -146,7 +146,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.5 DEMO</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.8 DEMO</b></div>
     </div>
   </div>
   <div class="actions">
@@ -188,11 +188,11 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
         <option value="">Alla prioriteter</option>
         <option>Hög</option><option>Medel</option><option>Låg</option>
       </select>
-      <label class="toggle-chip" id="chipAvslutade" title="Dölj avslutade projekt i listan">
-        <input type="checkbox" id="hideAvslutade" onchange="chipToggle(this)"> 🚫 Dölj avslutade
+      <label class="toggle-chip" id="chipAvslutade" title="Visa eller dölj avslutade projekt i listan">
+        <input type="checkbox" id="hideAvslutade" onchange="chipToggle(this)"> <span id="txtAvslutade">🚫 Dölj avslutade</span>
       </label>
-      <label class="toggle-chip" id="chipAvbrutna" title="Dölj avbrutna projekt i listan">
-        <input type="checkbox" id="hideAvbrutna" onchange="chipToggle(this)"> 🚫 Dölj avbrutna
+      <label class="toggle-chip" id="chipAvbrutna" title="Visa eller dölj avbrutna projekt i listan">
+        <input type="checkbox" id="hideAvbrutna" onchange="chipToggle(this)"> <span id="txtAvbrutna">🚫 Dölj avbrutna</span>
       </label>
       <span style="margin-left:auto;color:var(--muted);font-size:.8rem" id="countInfo"></span>
     </div>
@@ -238,7 +238,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.5 – DEMO med exempeldata</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.8 – DEMO med 36 exempelprojekt</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -1108,6 +1108,9 @@ function renderRail(){
             <span onclick="redigeraAterkommande('${esc(u.id)}')" style="min-width:0;overflow:hidden;text-overflow:ellipsis;cursor:pointer;text-decoration:underline dotted var(--muted)" title="Klicka för att redigera uppgiften${u.anteckning? "\n"+esc(u.anteckning):""}"><b style="${klar? "text-decoration:line-through":""}">${esc(u.namn)}</b><br><span style="color:var(--muted);font-size:.72rem">${esc(uppgiftFreqLabel(u))}${u.anteckning? " • "+esc(u.anteckning.slice(0,40)): ""}${due? (klar? " • klar":" • väntar"):""}</span></span></span>
             <button class="icon-btn" title="Ta bort" onclick="taBortAterkommande('${esc(u.id)}')">🗑</button></div>`;
         }).join("") : '<div class="none">Inga återkommande uppgifter ännu. Tryck + Ny.</div>' }</div></div>
+    <div class="rw"><h4 style="display:flex;justify-content:space-between;align-items:center">\u2b50 Veckans fokus <span id="fokusRubrik" style="opacity:.7"></span>
+      <button class="btn-sm secondary" onclick="nyFokus()" style="margin:0;padding:2px 8px">\uff0b Nytt</button></h4>
+      <div class="rb">${ veckoFokusRender() }</div></div>
     <div class="rw"><h4>\ud83d\udca1 Senast ändrade</h4><div class="rb">${
       senaste.length? senaste.map(p=>`<div class="ri" onclick="openDetail('${p.id}')"><b>${esc(p.namn)}</b><span style="color:var(--muted);font-size:.76rem">${catOf(p)}</span></div>`).join("")
         : '<div class="none">Inga projekt ännu.</div>'
@@ -1205,7 +1208,7 @@ function render(){
   const dolda = new Set();
   if($("hideAvslutade") && $("hideAvslutade").checked) dolda.add("Avslutat");
   if($("hideAvbrutna") && $("hideAvbrutna").checked) dolda.add("Avbrutet");
-  try{ localStorage.setItem("va_reg_dolj_demo", Array.from(dolda).join(",")); }catch(e){}
+  try{ localStorage.setItem("va_reg_dolj2_demo", Array.from(dolda).join(",")); }catch(e){}
   let list = data.projects.filter(p=>{
     if(dolda.has(p.status)) return false;
     if(activeCat!=="alla"){
@@ -2402,97 +2405,169 @@ function importJSON(ev){
   ev.target.value = "";
 }
 
+/* ---------- Veckans fokus (tempor\u00e4r veckolista, personlig per dator) ---------- */
+function isoVeckaNyckel(d){
+  const dt = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dagNr = (dt.getUTCDay()+6)%7;
+  dt.setUTCDate(dt.getUTCDate()-dagNr+3);
+  const forstaTors = new Date(Date.UTC(dt.getUTCFullYear(),0,4));
+  const fDag = (forstaTors.getUTCDay()+6)%7;
+  forstaTors.setUTCDate(forstaTors.getUTCDate()-fDag+3);
+  const veckoNr = 1+Math.round((dt-forstaTors)/604800000);
+  return {nyckel: dt.getUTCFullYear()+"-W"+veckoNr, nr: veckoNr};
+}
+function veckoFokusLasa(){
+  try{ const v = JSON.parse(localStorage.getItem("veckoFokus")||"null");
+    if(v && v.lista) return {vecka:v.vecka||"", lista:v.lista, vnr:v.vnr||0};
+  }catch(e){}
+  return {vecka:"", lista:[], vnr:0};
+}
+function veckoFokusSpara(vf){
+  try{ localStorage.setItem("veckoFokus", JSON.stringify(vf)); }catch(e){}
+  renderRail();
+}
+function veckoFokusRender(){
+  const vf = veckoFokusLasa();
+  const nu = isoVeckaNyckel(new Date());
+  const dag = new Date().getDay();
+  if(!vf.lista.length) return '<div class="none">Inga fokus-uppgifter \u00e4nnu. Tryck \uff0b Nytt.</div>';
+  return vf.lista.map(t=>{
+    const kol = t.klar? "" : (dag===5? "background:#f6ecd4;" : (dag===1? "background:#fde8e8;" : ""));
+    return `<div class="ri" style="padding:5px 2px;font-size:.84rem;align-items:center;justify-content:space-between;${kol}"
+      title="${t.klar? "Klart!":"Gul p\u00e5 fredagen om den inte \u00e4r klar \u2013 r\u00f6d p\u00e5 m\u00e5ndagen"}">
+      <span style="display:flex;gap:7px;align-items:center;min-width:0">
+      <input type="checkbox" ${t.klar? "checked":""} onchange="toggleFokus('${esc(t.id)}')" style="width:17px;height:17px;cursor:pointer;flex:none">
+      <span style="min-width:0;${t.klar? "text-decoration:line-through;opacity:.7;":""}"><b>${esc(t.text)}</b></span></span>
+      <button class="icon-btn" title="Ta bort" onclick="taBortFokus('${esc(t.id)}')">\ud83d\uddd1</button></div>`;
+  }).join("");
+}
+function veckoFokusRubrik(){
+  const vf = veckoFokusLasa();
+  const nu = isoVeckaNyckel(new Date());
+  return "v. "+ (vf.vecka===nu.nyckel && vf.vnr? vf.vnr : nu.nr);
+}
+function veckoFokusInit(){
+  const vf = veckoFokusLasa();
+  const nu = isoVeckaNyckel(new Date());
+  if(vf.vecka!==nu.nyckel){
+    const ofull = vf.lista.filter(t=>!t.klar).length;
+    if(ofull && $("m2bg") && !$("m2bg").classList.contains("open")){
+      m2({title:"Ny vecka \u2013 veckans fokus", key:"_ingen", i:null,
+        fields:[["val", ofull+" ofullbordad"+(ofull>1? "e":"")+" fokus-uppgift"+(ofull>1? "er":"")+" fr\u00e5n f\u00f6rra veckan. Vad vill du göra?","kolla","select",
+          [["kora","K\u00f6r vidare \u2013 beh\u00e5ll de ofullbordade i denna vecka"],["rensa","Rensa \u2013 b\u00f6rja fr\u00e4scht denna vecka"]]]],
+        onSave:(o)=>{
+          const v = veckoFokusLasa();
+          v.lista = o.val==="kora"? v.lista.filter(t=>!t.klar).map(t=>({...t, klar:false})) : [];
+          v.vecka = nu.nyckel; v.vnr = nu.nr;
+          veckoFokusSpara(v);
+        }
+      });
+    } else {
+      vf.vecka = nu.nyckel; vf.vnr = nu.nr;
+      if(vf.lista.length) vf.lista = vf.lista.filter(t=>!t.klar);
+      veckoFokusSpara(vf);
+    }
+  }
+  const h = document.querySelector("#fokusRubrik");
+  if(h) h.textContent = veckoFokusRubrik();
+}
+function nyFokus(){
+  m2({title:"Nytt veckofokus", key:"_ingen", i:null,
+    fields:[["text","Vad ska du l\u00e4gga extra fokus p\u00e5 denna vecka? *","","text"]],
+    required:["text"],
+    onSave:(o)=>{
+      const nu2 = isoVeckaNyckel(new Date());
+      const vf = veckoFokusLasa();
+      if(vf.vecka!==nu2.nyckel){ vf.vecka = nu2.nyckel; vf.vnr = nu2.nr; vf.lista = []; }
+      vf.lista.push({id:uid(), text:o.text.trim(), klar:false});
+      veckoFokusSpara(vf);
+    }
+  });
+}
+function toggleFokus(id){
+  const vf = veckoFokusLasa();
+  const t = vf.lista.find(x=>x.id===id);
+  if(t){ t.klar = !t.klar; veckoFokusSpara(vf); }
+}
+function taBortFokus(id){
+  const vf = veckoFokusLasa();
+  vf.lista = vf.lista.filter(x=>x.id!==id);
+  veckoFokusSpara(vf);
+}
+
 /* ---------- DEMO-SEED (exempeldata enbart f\u00f6r demonstrationsversionen) ---------- */
 function demoD(offst){ const d = new Date(); d.setDate(d.getDate()+offst); return d.toISOString().slice(0,10); }
 function demoTS(offst){ return new Date(Date.now()+offst*86400000).toISOString(); }
 function seedDemo(){
-  data.projects = [
-    { id:uid(), kategori:"reningsverk", nr:"RV-2026-01", namn:"Ombyggnad f\u00f6rgasning \u2013 Lenhovda reningsverk",
-      pl:"Anna Lind", agare:"VA-avdelningen", status:"P\u00e5g\u00e5ende", prio:"H\u00f6g",
-      start:demoD(-70), slut:demoD(120), budget:12500000, kostnad:4100000, plats:"Lenhovda",
-      beskrivning:"Ny f\u00f6rgasningsv\u00e4xlare med modern \u00f6vervakning. Visar Gantt-schemat, etapper med ansvariga och etappvarningar.",
-      amne:"F\u00f6rgasning Lenhovda",
-      etapper:[
-        {id:uid(), namn:"Bygganm\u00e4lan", datum:demoD(-60), klar:true},
-        {id:uid(), namn:"Markarbete", datum:demoD(-30), klar:true, ansvarig:"Anna Lind"},
-        {id:uid(), namn:"F\u00f6rgasningsv\u00e4xling", datum:demoD(3), klar:false, ansvarig:"Anna Lind"},
-        {id:uid(), namn:"Elarbete", datum:demoD(40), klar:false, ansvarig:"Jonas Berg"},
-        {id:uid(), namn:"Drifts\u00e4ttning", datum:demoD(110), klar:false, ansvarig:"Jonas Berg"}
-      ],
-      kontakter:[
-        {id:uid(), namn:"Nils Entreprenad AB", roll:"Entrepren\u00f6r", epost:"kontakt@exempel.se", tel:"0470-12 34 56"},
-        {id:uid(), namn:"Mattias Ek", roll:"Konsult el", epost:"mattias@exempel.se", tel:"0470-65 43 21"}
-      ],
-      anteckningar:[
-        {id:uid(), text:"Kick v. 12 \u2013 tidsplanen fastst\u00e4lld.", datum:demoTS(-14), skribent:"Anna Lind"},
-        {id:uid(), text:"Leverans av v\u00e4xlaren bekr\u00e4ftad till vecka 38.", datum:demoTS(-3), skribent:"Jonas Berg"}
-      ],
-      filer:[
-        {id:uid(), namn:"Svenskt Vatten \u2013 rekommendationer", url:"https://www.svensktvatten.se", datum:demoTS(-10)}
-      ] },
-    { id:uid(), kategori:"ledningsnat", nr:"LN-2026-04", namn:"Ledningsbyte Vissefj\u00e4rda by",
-      pl:"Jonas Berg", agare:"VA-avdelningen", status:"P\u00e5g\u00e5ende", prio:"Medel",
-      start:demoD(-45), slut:demoD(50), budget:1800000, kostnad:1950000, plats:"Vissefj\u00e4rda",
-      beskrivning:"Byte av avloppsledning \u2013 exempel d\u00e4r kostnaden \u00f6verskridit budgeten och enetapp \u00e4r passerad.",
-      amne:"",
-      etapper:[
-        {id:uid(), namn:"Gr\u00e4vning", datum:demoD(-40), klar:true, ansvarig:"Jonas Berg"},
-        {id:uid(), namn:"Postl\u00e4ggning", datum:demoD(-12), klar:false, ansvarig:"Jonas Berg"},
-        {id:uid(), namn:"Provt\u00e4tning", datum:demoD(14), klar:false, ansvarig:"Erik Sj\u00f6"},
-        {id:uid(), namn:"\u00c5terst\u00e4llning", datum:demoD(45), klar:false}
-      ],
-      kontakter:[
-        {id:uid(), namn:"Gr\u00e4v AB Sm\u00e5land", roll:"Entrepren\u00f6r", epost:"info@gravab.se", tel:"0470-00 00 00"}
-      ],
-      anteckningar:[
-        {id:uid(), text:"Extra grus beh\u00f6vs p\u00e5 grund av h\u00f6g grundvattenniv\u00e5.", datum:demoTS(-6), skribent:"Jonas Berg"}
-      ],
-      filer:[] },
-    { id:uid(), kategori:"vattenverk", nr:"VV-2026-02", namn:"Ny reservoar Norrhult",
-      pl:"Erik Sj\u00f6", agare:"VA-avdelningen", status:"Planering", prio:"Medel",
-      start:demoD(20), slut:demoD(200), budget:350000, kostnad:0, plats:"Norrhult",
-      beskrivning:"Ny vattenreservoar f\u00f6r b\u00e4ttre tryck \u2013 exempel p\u00e5 planerat projekt som \u00e4nnu ej startat.",
-      amne:"",
-      etapper:[
-        {id:uid(), namn:"Geoteknisk unders\u00f6kning", datum:demoD(25), klar:false, ansvarig:"Erik Sj\u00f6"},
-        {id:uid(), namn:"Handlingar & upphandling", datum:demoD(80), klar:false},
-        {id:uid(), namn:"Byggstart", datum:demoD(150), klar:false}
-      ],
-      kontakter:[
-        {id:uid(), namn:"Konsultgruppen Sydost", roll:"Konsult", epost:"hej@kgsydost.se", tel:"0470-11 11 11"}
-      ],
-      anteckningar:[], filer:[] },
-    { id:uid(), kategori:"admin", nr:"AD-2025-12", namn:"Dricksvattenanalys \u2013 ramavtal 2026",
-      pl:"Camilla Nord", agare:"VA-avdelningen", status:"Avslutat", prio:"L\u00e5g",
-      start:demoD(-130), slut:demoD(-20), budget:150000, kostnad:146000, plats:"Uppvidinge",
-      beskrivning:"Avslutat projekt \u2013 testar d\u00f6lj-knapparna och avslutade-r\u00e4kningen.",
-      amne:"",
-      etapper:[
-        {id:uid(), namn:"Utv\u00e4rdering anbud", datum:demoD(-100), klar:true, ansvarig:"Camilla Nord"},
-        {id:uid(), namn:"Teckna avtal", datum:demoD(-22), klar:true, ansvarig:"Camilla Nord"}
-      ],
-      kontakter:[], anteckningar:[], filer:[] },
-    { id:uid(), kategori:"admin", nr:"AD-2026-03", namn:"\u00c5fors VA-utredning",
-      pl:"Camilla Nord", agare:"VA-avdelningen", status:"Pausad", prio:"L\u00e5g",
-      start:demoD(-15), slut:demoD(240), budget:250000, kostnad:20000, plats:"\u00c5fors",
-      beskrivning:"Pausad utredning \u2013 exempel p\u00e5 statusen Pausad.",
-      amne:"",
-      etapper:[
-        {id:uid(), namn:"Inventering", datum:demoD(6), klar:false, ansvarig:"Camilla Nord"}
-      ],
-      kontakter:[], anteckningar:[], filer:[] },
-    { id:uid(), kategori:"reningsverk", nr:"RV-2025-08", namn:"Service avloppspumpar v. Utv.",
-      pl:"Jonas Berg", agare:"VA-avdelningen", status:"P\u00e5g\u00e5ende", prio:"H\u00f6g",
-      start:demoD(-10), slut:demoD(4), budget:80000, kostnad:52000, plats:"Utv.",
-      beskrivning:"Service av pumpar \u2013 etappen \u00e4r n\u00e4ra i tiden och ger varning samt syns under kommande etapper.",
-      amne:"",
-      etapper:[
-        {id:uid(), namn:"Pump 1 \u2013 byte", datum:demoD(2), klar:true, ansvarig:"Jonas Berg"},
-        {id:uid(), namn:"Pump 2 \u2013 reng\u00f6ring", datum:demoD(4), klar:false, ansvarig:"Jonas Berg"}
-      ],
-      kontakter:[], anteckningar:[], filer:[] }
+  const PL = ["Anna Lind","Jonas Berg","Erik Sj\u00f6","Camilla Nord","Maria Holm","Peter Dahl","Sara Ek","Tobias Fors"];
+  const ENT = ["Nils Entreprenad AB","Gr\u00e4v AB Sm\u00e5land","Bygg AB Alstermo","VA-Service Sydost","Mark & Vatten KB","Konsultgruppen Sydost"];
+  // [kategori, namn, plats, status, prio, budget, kostnad, startOff, slutOff]
+  const P = [
+    ["reningsverk","Ombyggnad f\u00f6rgasning \u2013 Lenhovda reningsverk","Lenhovda","P\u00e5g\u00e5ende","H\u00f6g",12500000,4100000,-70,120],
+    ["reningsverk","Ny f\u00f6rs\u00f6rjningsledning VA-n\u00e4tet","Lenhovda","P\u00e5g\u00e5ende","Medel",8500000,2300000,-40,90],
+    ["reningsverk","Ombyggnad slamanl\u00e4ggning \u00c5fors","\u00c5fors","P\u00e5g\u00e5ende","Medel",6200000,1800000,-25,150],
+    ["reningsverk","Service avloppspumpar v. Utv.","Utv.","P\u00e5g\u00e5ende","H\u00f6g",80000,52000,-10,4],
+    ["reningsverk","Inventering pumpstationer 2026","Kommun\u00f6vergripande","Planering","L\u00e5g",250000,0,10,120],
+    ["reningsverk","Renovering reningsverk N\u00f6bbele","N\u00f6bbele","Planering","L\u00e5g",7300000,0,-5,300],
+    ["reningsverk","Ombyggnad f\u00f6rgasning st. 2","Grimsl\u00f6v","P\u00e5g\u00e5ende","Medel",3400000,2200000,-60,30],
+    ["reningsverk","Sandfilterbyte \u2013 Alstermo","Alstermo","P\u00e5g\u00e5ende","Medel",980000,610000,-30,45],
+    ["reningsverk","Luktreduktion f\u00f6rgasning st. 2","Lenhovda","Pausad","L\u00e5g",450000,30000,-90,300],
+    ["reningsverk","Nytt slutsteg \u2013 microplastrening","Lenhovda","Planering","H\u00f6g",15400000,0,60,400],
+    ["vattenverk","Ny reservoar Norrhult","Norrhult","Planering","Medel",350000,0,20,200],
+    ["vattenverk","Service h\u00f6gtryckspumpar v. Alstermo","Alstermo","P\u00e5g\u00e5ende","H\u00f6g",120000,60000,-8,6],
+    ["vattenverk","Ombyggnad vattenverk \u00c5fors","\u00c5fors","P\u00e5g\u00e5ende","H\u00f6g",9200000,3400000,-100,160],
+    ["vattenverk","Kalkningsanl\u00e4ggning v. Vissefj\u00e4rda","Vissefj\u00e4rda","P\u00e5g\u00e5ende","Medel",1600000,1250000,-50,35],
+    ["vattenverk","Byte m\u00e4tarbrunnar huvudledning","Kommun\u00f6vergripande","Planering","L\u00e5g",400000,0,30,180],
+    ["vattenverk","UV-desinfektion st. 2","Lenhovda","Planering","Medel",2100000,0,45,260],
+    ["vattenverk","Reservoarbyte Granhult","Granhult","P\u00e5g\u00e5ende","Medel",2400000,900000,-20,110],
+    ["vattenverk","Skydds\u00e5tg\u00e4rder vattendrag","L\u00e5ngasj\u00f6","Avbrutet","L\u00e5g",180000,15000,-200,-30],
+    ["vattenverk","Tryck\u00f6kning norra omr\u00e5det","\u00c4lmeboda","Pausad","L\u00e5g",900000,80000,-120,250],
+    ["ledningsnat","Ledningsbyte Vissefj\u00e4rda by","Vissefj\u00e4rda","P\u00e5g\u00e5ende","Medel",1800000,1950000,-45,50],
+    ["ledningsnat","Ny avloppsledning \u00c4lmeboda by","\u00c4lmeboda","P\u00e5g\u00e5ende","Medel",3200000,1400000,-55,80],
+    ["ledningsnat","Spillvattenledning Grimsl\u00f6v\u2013Alstermo","Grimsl\u00f6v","P\u00e5g\u00e5ende","H\u00f6g",8700000,5300000,-90,140],
+    ["ledningsnat","Byte st\u00e5ende ledning v. Herr\u00e5kra","Herr\u00e5kra","P\u00e5g\u00e5ende","L\u00e5g",760000,320000,-15,60],
+    ["ledningsnat","F\u00f6rnyelse f\u00f6rst\u00e4rkningsbrunnar","Vissefj\u00e4rda","P\u00e5g\u00e5ende","Medel",540000,410000,-30,25],
+    ["ledningsnat","Ny tappvattenledning J\u00e4t v\u00e4ster","J\u00e4t","Planering","H\u00f6g",5200000,0,25,220],
+    ["ledningsnat","Sekund\u00e4rspill ledningsp\u00e5drag","Alstermo","Planering","L\u00e5g",1200000,0,40,160],
+    ["ledningsnat","Nytt avlopp Kalvsvik skola","Kalvsvik","P\u00e5g\u00e5ende","H\u00f6g",2600000,2100000,-35,30],
+    ["ledningsnat","Avloppsjordbruk Norrhult ombyggnad","Norrhult","Avslutat","Medel",1100000,1050000,-400,-60],
+    ["ledningsnat","Driftst\u00f6rning v\u00e4g 125 \u2013 ledning","Vissefj\u00e4rda","Avslutat","L\u00e5g",600000,590000,-350,-90],
+    ["ledningsnat","Tryckluftsbyte pumpstationer","Kommun\u00f6vergripande","Pausad","L\u00e5g",800000,120000,-150,280],
+    ["admin","Dricksvattenanalys \u2013 ramavtal 2026","Uppvidinge","Avslutat","L\u00e5g",150000,146000,-130,-20],
+    ["admin","\u00c5fors VA-utredning","\u00c5fors","Pausad","L\u00e5g",250000,20000,-15,240],
+    ["admin","VA-avgifter \u2013 ny taxa 2027","Uppvidinge","P\u00e5g\u00e5ende","H\u00f6g",300000,60000,-20,100],
+    ["admin","Kvalitetsuppf\u00f6ljning reningsverk 2026","Kommun\u00f6vergripande","P\u00e5g\u00e5ende","Medel",180000,95000,-35,120],
+    ["admin","Personalplanering \u2013 kompetensutveckling","Uppvidinge","P\u00e5g\u00e5ende","L\u00e5g",220000,60000,-10,200],
+    ["admin","Nytt faktureringssystem VA","Uppvidinge","Planering","Medel",950000,0,15,260]
   ];
-  data.projects.forEach((p,ix)=> p.andrad = demoTS(-ix*3));
+  const KATNR = {reningsverk:"RV", vattenverk:"VV", ledningsnat:"LN", admin:"AD"};
+  const raknare = {reningsverk:0, vattenverk:0, ledningsnat:0, admin:0};
+  const ETAPPNAMN = ["Markarbete","Gr\u00e4vning","Bygganm\u00e4lan","Handlingar & upphandling","Leverans","Montage","Elarbete","Provt\u00e4tning","Invigning","Drifts\u00e4ttning","\u00c5terst\u00e4llning"];
+  data.projects = P.map((row, ix)=>{
+    const kat = row[0], namn = row[1], plats = row[2], status = row[3], prio = row[4];
+    const budget = row[5], kostnad = row[6], sOff = row[7], eOff = row[8];
+    raknare[kat]++;
+    const antal = 2 + (ix*7)%5;
+    const span = eOff - sOff;
+    const etapper = [];
+    for(let i=0;i<antal;i++){
+      const dag = Math.round(sOff + span*(i+0.5)/antal);
+      const klar = (status==="Avslutat" || status==="Avbrutet") ? true : dag < -7;
+      etapper.push({id:uid(), namn: ETAPPNAMN[(ix+i)%ETAPPNAMN.length], datum:demoD(dag), klar, ansvarig: PL[(ix+i)%PL.length]});
+    }
+    const oklara = etapper.filter(e=>!e.klar);
+    if(oklara.length && ix%3===0) oklara[0].datum = demoD([3,5,-9,1][ix%4]);
+    const p = { id:uid(), kategori:kat, nr: KATNR[kat]+"-202"+(5+(ix%2))+"-"+String(raknare[kat]).padStart(2,"0"),
+      namn, pl: PL[ix%PL.length], agare:"VA-avdelningen", status, prio,
+      start:demoD(sOff), slut:demoD(eOff), budget, kostnad, plats,
+      beskrivning:"Exempelprojekt f\u00f6r demonstration \u2013 alla v\u00e4rden \u00e4r p\u00e5hittade.",
+      amne:(ix%3===0? "Fokus "+(ix+1) : ""), etapper };
+    if(ix%3===0) p.kontakter = [{id:uid(), namn: ENT[ix%ENT.length], roll:"Entrepren\u00f6r", epost:"kontakt"+((ix%5)+1)+"@exempel.se", tel:"0470-12 34 5"+(ix%9)}];
+    if(ix%4===0) p.anteckningar = [{id:uid(), text:"Statusm\u00f6te genomf\u00f6rt \u2013 planen h\u00e5ller.", datum:demoTS(-7-(ix%10)), skribent: PL[ix%PL.length]}];
+    if(ix%5===0) p.filer = [{id:uid(), namn:"Svenskt Vatten \u2013 rekommendationer", url:"https://www.svensktvatten.se", datum:demoTS(-15)}];
+    return p;
+  });
+  data.projects.forEach((p,ix)=> p.andrad = demoTS(-((ix*3)%25)));
   data.aterkommande = {updated:new Date().toISOString(), list:[
     {id:uid(), namn:"R\u00e4kning av m\u00e4tare", frekvens:"manad", dagIManad:25, avd:"va"},
     {id:uid(), namn:"Veckorum VA", frekvens:"vecka", veckodag:2, anteckning:"Varje tisdag", avd:"va"},
@@ -2505,7 +2580,7 @@ function seedDemo(){
   ]};
   data.meddelanden = [];
   persist(); updateSaveInfo(); renderStats(); render();
-  console.log('DEMO: exempelprojekt inl\u00e4sta.');
+  console.log('DEMO: '+data.projects.length+' exempelprojekt inl\u00e4sta.');
 }
 function resetDemo(){
   if(!confirm("\u00c5terst\u00e4lla demo-datan? Nuvarande \u00e4ndringar i demoversionen raderas.")) return;
@@ -2567,18 +2642,38 @@ document.querySelector(".detail-tabs").addEventListener("click", e=>{
   document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
   $("p-"+btn.dataset.panel).classList.add("active");
 });
-try{ load(); if(!data.projects || !data.projects.length) seedDemo(); updateSaveInfo(); sharedUI(); renderStats(); render(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v28.5 DEMO startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+try{
+  const raw = localStorage.getItem("va_reg_dolj2_demo");
+  const d2 = (raw||"").split(",").filter(Boolean);
+  const paAvsl = raw==null ? true : d2.includes("Avslutat");
+  const paAvbr = raw==null ? true : d2.includes("Avbrutet");
+  if($("hideAvslutade")){ $("hideAvslutade").checked = paAvsl; $("chipAvslutade").classList.toggle("on", paAvsl); }
+  if($("hideAvbrutna")){ $("hideAvbrutna").checked = paAvbr; $("chipAvbrutna").classList.toggle("on", paAvbr); }
+  doljEtiketter();
+}catch(e){}
+try{ load(); if(!data.projects || !data.projects.length) seedDemo(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
+console.log('Projektregister v28.8 DEMO startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
+  doljEtiketter();
   render();
 }
+function doljEtiketter(){
+  const mappa = [["hideAvslutade","txtAvslutade","Avslutade"], ["hideAvbrutna","txtAvbrutna","Avbrutna"]];
+  mappa.forEach(([cbId, txtId, ord])=>{
+    const cb = $(cbId), tx = $(txtId);
+    if(cb && tx) tx.textContent = (cb.checked? "\ud83d\udc41 Visa " : "\ud83d\udeab D\u00f6lj ") + ord.toLowerCase();
+  });
+}
 try{
-  const d = (localStorage.getItem("va_reg_dolj_demo")||"").split(",").filter(Boolean);
-  if(d.includes("Avslutat") && $("hideAvslutade")){ $("hideAvslutade").checked = true; $("chipAvslutade").classList.add("on"); }
-  if(d.includes("Avbrutet") && $("hideAvbrutna")){ $("hideAvbrutna").checked = true; $("chipAvbrutna").classList.add("on"); }
-  if(d.length) render();
+  const raw = localStorage.getItem("va_reg_dolj2_demo");
+  const d = (raw||"").split(",").filter(Boolean);
+  const paAvsl = raw==null ? true : d.includes("Avslutat");
+  const paAvbr = raw==null ? true : d.includes("Avbrutet");
+  if($("hideAvslutade")){ $("hideAvslutade").checked = paAvsl; $("chipAvslutade").classList.toggle("on", paAvsl); }
+  if($("hideAvbrutna")){ $("hideAvbrutna").checked = paAvbr; $("chipAvbrutna").classList.toggle("on", paAvbr); }
+  render();
 }catch(e){}
 (function setupDrop(){
   const dz = $("dropZone");
