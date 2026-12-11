@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v28.11</title>
+<title>Projektregister v28.12</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -146,7 +146,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.11</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.12</b></div>
     </div>
   </div>
   <div class="actions">
@@ -234,7 +234,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.11 – dialoger ovanpå anteckningsblocket</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.12 – fast anteckningsblock-sida per projekt</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -1541,7 +1541,19 @@ function etappForm(i){
 }
 /* ---------- Anteckningar ---------- */
 function renderNotes(p){
-  $("p-anteckningar").innerHTML = `<div class="card"><div class="card-h"><h3>Anteckningar</h3>
+  const fasta = (data.notepat && data.notepat.sidor || []).filter(sd=>sd.projektId===p.id);
+  const fastaHtml = fasta.length? `<div class="card" style="margin-bottom:14px;border-left:4px solid var(--primary)">
+    <div class="card-h"><h3>\ud83d\udccc F\u00e4sta anteckningsblock-sidor</h3></div>
+    <div class="body">${fasta.map(sd=>`
+      <div class="note" style="border-left:4px solid var(--accent)">
+        <b>${esc(sd.rubrik||"Namnl\u00f6s sida")}</b>
+        <div style="white-space:pre-wrap;margin-top:4px">${esc(sd.text||"")}</div>
+        <div class="meta"><span>Fr\u00e5n anteckningsblocket${sd.updated? " \u00b7 "+new Date(sd.updated).toLocaleString("sv-SE"):""}</span>
+        <span><button class="btn-sm secondary" onclick="blockOppna('${sd.id}')">\u270f\ufe0f Redigera i blocket</button></span></div>
+      </div>`).join("")}
+      <span style="color:var(--muted);font-size:.78rem">F\u00e4sta sidor redigeras i Anteckningsblocket \u2013 \u00e4ndringar syns h\u00e4r automatiskt.</span>
+    </div></div>` : "";
+  $("p-anteckningar").innerHTML = fastaHtml + `<div class="card"><div class="card-h"><h3>Anteckningar</h3>
     <button class="btn-sm" onclick="noteForm()">＋ Ny anteckning</button></div>
     <div class="body">${ (p.anteckningar||[]).length? p.anteckningar.map((n,i)=>`
       <div class="note"><div style="white-space:pre-wrap">${esc(n.text)}</div>
@@ -2527,6 +2539,7 @@ function openBlock(){
         <div style="flex:1;display:flex;flex-direction:column;min-width:0">
           <div style="padding:12px 16px 0 16px;display:flex;gap:8px;align-items:center">
             <b id="blockRubrik" style="font-size:1.05rem;flex:1;cursor:pointer" title="Klicka f\u00f6r att byta namn p\u00e5 sidan" onclick="blockBytNamn()"></b>
+            <button class="btn-sm secondary" id="blockPin" onclick="blockFast()" title="F\u00e4st sidan till ett projekt \u2013 inneh\u00e5llet visas d\u00e5 under projektets anteckningar"></button>
             <button class="btn-sm secondary" onclick="blockBytNamn()" title="Byt namn p\u00e5 sidan">\u270f\ufe0f</button>
             <button class="btn-sm secondary" style="color:var(--danger)" onclick="blockTabortSida()" title="Ta bort aktuell sida">\ud83d\uddd1</button>
           </div>
@@ -2554,6 +2567,17 @@ function blockVisa(){
   $("blockText").value = sida? (sida.text||"") : "";
   $("blockText").readOnly = !sida;
   $("blockStatus").textContent = sida && sida.updated? ("Senast \u00e4ndrad: " + new Date(sida.updated).toLocaleString("sv-SE")) : "";
+  const pinB = $("blockPin");
+  if(pinB){
+    if(sida && sida.projektId){
+      const pp = data.projects.find(x=>x.id===sida.projektId);
+      pinB.textContent = "\ud83d\udccc " + (pp? pp.namn : "projekt") + " \u2715";
+      pinB.title = "Fast p\u00e5 projektet \u2013 klicka f\u00f6r att lossa eller byt projekt";
+    } else {
+      pinB.textContent = "\ud83d\udccc F\u00e4st till projekt";
+      pinB.title = "F\u00e4st sidan till ett projekt \u2013 inneh\u00e5llet visas d\u00e5 under projektets anteckningar";
+    }
+  }
 }
 function blockVaxla(id){
   blockSpara(true);
@@ -2598,6 +2622,28 @@ function blockTabortSida(){
 function closeBlock(){
   blockSpara(true);
   $("blockBg").classList.remove("open");
+}
+function blockFast(){
+  const sida = blockSidor().find(x=>x.id===aktivSida); if(!sida) return;
+  const alternativ = [["", "\u2014 Lossa fr\u00e5n projekt \u2014"]].concat(
+    data.projects.slice().sort((a,b)=>String(a.namn||"").localeCompare(String(b.namn||"")))
+      .map(p=>[p.id, p.namn+" ("+(p.nr||"")+")"]));
+  const nuvarande = sida.projektId||"";
+  m2({title:"F\u00e4st anteckningsblock-sida", key:"_ingen", i:null,
+    fields:[["projekt","Vilket projekt ska sidans inneh\u00e5ll visas under (fliken Anteckningar)?",nuvarande,"select",alternativ]],
+    onSave:(o)=>{
+      sida.projektId = o.projekt || "";
+      sida.updated = new Date().toISOString();
+      data.notepat.updated = sida.updated;
+      persist();
+      blockVisa();
+      toast(o.projekt? "\ud83d\udccc Sidan \u00e4r f\u00e4st \u2013 texten syns under projektets Anteckningar." : "Sidan \u00e4r lossad fr\u00e5n projektet.");
+      if(currentDetail && getDetail()) openDetail(currentDetail);
+    }});
+}
+function blockOppna(id){
+  openBlock();
+  blockVaxla(id);
 }
 function blockSpara(force){
   const sida = blockSidor().find(x=>x.id===aktivSida); if(!sida) return;
@@ -2678,7 +2724,7 @@ try{
   doljEtiketter();
 }catch(e){}
 try{ load(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v28.11 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v28.12 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
