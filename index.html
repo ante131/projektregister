@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v28.8</title>
+<title>Projektregister v28.9</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -146,7 +146,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.8</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.9</b></div>
     </div>
   </div>
   <div class="actions">
@@ -159,14 +159,12 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <button class="ghost" onclick="document.getElementById('importFile').click()">⬆ Importera</button>
     <button class="ghost" onclick="exportCSV()">📄 CSV</button>
     <button class="ghost" onclick="exportListCSV()" title="Exporterar projekten i exakt det format som passar SharePoint-listan – klistra in i rutnätvyn">📄 Export för SharePoint-lista</button>
+    <button class="ghost" onclick="openBlock()" title="Stort delat anteckningsblock för avdelningen – öppnas i stor vy">🔍 Anteckningsblock</button>
     <button id="newBtn" onclick="openForm()">＋ Nytt projekt</button>
     <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
   </div>
   <nav class="deptbar" id="deptBar">
     <button class="dept active" data-cat="va" data-label="VA">VA <span class="cnt"></span></button>
-    <button class="dept" data-cat="gatapark" data-label="Gata Park">Gata Park <span class="cnt"></span></button>
-    <button class="dept" data-cat="fastighet" data-label="Fastighet">Fastighet <span class="cnt"></span></button>
-    <button class="dept" data-cat="overgripande" data-label="Övergripande">Övergripande <span class="cnt"></span></button>
     <button class="dept" id="bytAvdBtn" onclick="byteAvdelning()" title="Byt din avdelning – används om du byter roll eller valde fel vid första starten" style="margin-left:auto;border-style:dashed;font-weight:500">⇄ Byt avdelning</button>
   </nav>
 </header>
@@ -237,7 +235,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.8 – dolda från start + etiketter</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.9 – VA-only, prio-sortering, anteckningsblock</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -266,15 +264,6 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
             <option value="vattenverk">Vattenverk</option>
             <option value="ledningsnat">Ledningsnät</option>
             <option value="admin">Admin</option>
-            </optgroup>
-            <optgroup label="Gata Park">
-              <option value="gatapark">Gata Park</option>
-            </optgroup>
-            <optgroup label="Fastighet">
-              <option value="fastighet">Fastighet</option>
-            </optgroup>
-            <optgroup label="Övergripande">
-              <option value="overgripande">Övergripande</option>
             </optgroup>
           </select>
         </div>
@@ -387,8 +376,8 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 <script>
 "use strict";
 const LS_KEY = "va_projektregister_v2";
-const KATEGORIER = {reningsverk:"Reningsverk", vattenverk:"Vattenverk", ledningsnat:"Ledningsnät", admin:"Admin", gatapark:"Gata Park", fastighet:"Fastighet", overgripande:"Övergripande"};
-const HUVUD = {va:{namn:"VA", under:["reningsverk","vattenverk","ledningsnat","admin"]}, gatapark:{namn:"Gata Park", under:["gatapark"]}, fastighet:{namn:"Fastighet", under:["fastighet"]}, overgripande:{namn:"Övergripande", under:["overgripande"]}};
+const KATEGORIER = {reningsverk:"Reninsverk", vattenverk:"Vattenverk", ledningsnat:"Ledningsn\u00e4t", admin:"Admin"};
+const HUVUD = {va:{namn:"VA", under:["reningsverk","vattenverk","ledningsnat","admin"]}};
 const MAX_FIL = 10*1024*1024;   /* inline-lagring i registret */
 const MAX_FIL_MAPP = 200*1024*1024; /* filer som sparas i gemensam mapp */
 let data = {projects:[], updated:null, saved:null, tabort:[]};
@@ -442,9 +431,7 @@ const esc = s => String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;","
 const uid = () => "p"+Date.now()+Math.random().toString(36).slice(2,6);
 function catOf(p){ return KATEGORIER[p.kategori] || p.kategori; }
 function huvudOf(k){ for(const h in HUVUD){ if(HUVUD[h].under.includes(k)) return h; } return "overgripande"; }
-function dotCls(k){ const h = huvudOf(k);
-  if(h==="va") return k.slice(0,2)==="re"?"rv":k.slice(0,2)==="va"?"vv":k.slice(0,2)==="le"?"ln":"adm";
-  return h==="gatapark"?"gp":h==="fastighet"?"fa":"ov"; }
+function dotCls(k){ return k.slice(0,2)==="re"?"rv":k.slice(0,2)==="va"?"vv":k.slice(0,2)==="le"?"ln":"adm"; }
 function iAktuellHuvud(p){ const mi = minAvdelning()||activeCat; return !!HUVUD[mi] && HUVUD[mi].under.includes(p.kategori); }
 function synligaProjekt(){ const mi = minAvdelning()||activeCat; return HUVUD[mi] ? data.projects.filter(iAktuellHuvud) : data.projects.slice(); }
 
@@ -505,6 +492,7 @@ function tombMap(){
   return m;
 }
 function migrateUppgifter(){
+  if(!data.notepat){ data.notepat = {text:"", updated:""}; }
   if(!data.aterkommande) { try{ data.aterkommande = JSON.parse(localStorage.getItem("aterkommande")||"null") || {list:[],updated:""}; }catch(e){ data.aterkommande = {list:[],updated:""}; } }
   data.aterkommande.list = data.aterkommande.list || [];
   let changed = false;
@@ -728,8 +716,8 @@ function aterkommandeDialog(u){
       ["dagIManad","Dag i m\u00e5naden 1\u201328 (vid m\u00e5nadsvis)",e.dagIManad!=null? String(e.dagIManad):"","text"],
       ["datum","Datum (vid \u00e5rsvis)",e.datum||"","date"],
       ["anteckning","Anteckning (valfri \u2013 syns i uppgiftens rad)",e.anteckning||"","textarea"],
-      ["avd","Avdelning (vem ser uppgiften)",e.avd||minAvdelning()||"va","select",
-        [["va","VA"],["gatapark","Gata Park"],["fastighet","Fastighet"],["overgripande","\u00d6vergripande"]]]
+      ["avd","Avdelning (vem ser uppgiften)",e.avd||"va","select",
+        [["va","VA"]]]
     ],
     required:["namn"],
     onSave:(obj)=>{
@@ -770,7 +758,8 @@ function mergeIntoLocal(src){
   if(src.aterkommande && String(src.aterkommande.updated||"") > String((data.aterkommande||{}).updated||"")){
     data.aterkommande = src.aterkommande; try{ localStorage.setItem("aterkommande", JSON.stringify(data.aterkommande)); }catch(e){}
   }
-  if(src.bibliotek && String(src.bibliotek.updated||"") > String((data.bibliotek||{}).updated||"")){
+  if(src.notepat && String(src.notepat.updated||"") > String((data.notepat||{}).updated||"")){ data.notepat = src.notepat; }
+if(src.bibliotek && String(src.bibliotek.updated||"") > String((data.bibliotek||{}).updated||"")){
     data.bibliotek = src.bibliotek;
   }
   if(src.settings && String(src.settings.updated||"") > String((data.settings||{}).updated||"")){
@@ -795,7 +784,7 @@ async function writeSharedNow(force){
   try{
     if(!force && dataUnchanged()) return;
     const entry = await sharedDir.getFileHandle(ownEntryName, {create:true});
-    const payload = JSON.stringify({projects:data.projects, tabort:data.tabort||[], aterkommande:data.aterkommande||{list:[]}, bibliotek:data.bibliotek||{list:[]}, settings:data.settings||{}, meddelanden:data.meddelanden||[], updated:data.updated, saved:data.saved});
+    const payload = JSON.stringify({projects:data.projects, tabort:data.tabort||[], aterkommande:data.aterkommande||{list:[]}, bibliotek:data.bibliotek||{list:[]}, settings:data.settings||{}, meddelanden:data.meddelanden||[], notepat:data.notepat||{text:"",updated:""}, updated:data.updated, saved:data.saved});
     if(!force && payload === lastWritten) return;
     const w = await entry.createWritable();
     await w.write(payload);
@@ -1040,14 +1029,14 @@ function projectWarns(p){ return (p.etapper||[]).map(etappWarn).filter(Boolean);
 
 /* ---------- Listvy ---------- */
 function renderStats(){
-  $("stats").innerHTML = Object.keys(HUVUD).map(h=>{
-    const list = data.projects.filter(p=>HUVUD[h].under.includes(p.kategori));
+  $("stats").innerHTML = HUVUD.va.under.map(h=>{
+    const list = data.projects.filter(p=>p.kategori===h);
     const budget = list.reduce((s,p)=>s+(+p.budget||0),0);
     const pagaende = list.filter(p=>p.status==="Pågående").length;
     const avslutade = list.filter(p=>p.status==="Avslutat").length;
     const warns = list.reduce((s,p)=>s+projectWarns(p).length,0);
     return `<div class="stat">
-      <div class="cat"><span class="dot ${{va:'rv',gatapark:'gp',fastighet:'fa',overgripande:'ov'}[h]}"></span>${HUVUD[h].namn}</div>
+      <div class="cat"><span class="dot ${dotCls(h)}"></span>${KATEGORIER[h]}</div>
       <div class="num">${list.length} projekt</div>
       <div class="budget">${pagaende} pågående · ${avslutade} avslutade · Budget: ${fmtKr(budget)}${warns?`<br><span class="warn-flag">⚠ ${warns} etappvarning${warns>1?"ar":""}</span>`:""}</div>
     </div>`;
@@ -1224,8 +1213,10 @@ function render(){
     }
     return true;
   });
+  const prioRank = {"H\u00f6g":0,"Medel":1,"L\u00e5g":2};
   list.sort((a,b)=>{let x=a[sortKey],y=b[sortKey];
     if(["budget","kostnad"].includes(sortKey)){x=+x||0;y=+y||0;}
+    if(sortKey==="prio"){const tom = sortDir===1? 3 : -1; x = prioRank[x]!==undefined? prioRank[x] : tom; y = prioRank[y]!==undefined? prioRank[y] : tom;}
     return (x>y?1:x<y?-1:0)*sortDir;});
   $("countInfo").textContent = `${list.length} av ${data.projects.length} projekt`;
   $("emptyMsg").style.display = list.length? "none":"block";
@@ -2494,6 +2485,46 @@ function taBortFokus(id){
   veckoFokusSpara(vf);
 }
 
+/* ---------- Anteckningsblock (delat, OneNote-liknande) ---------- */
+let blockTimer = null;
+function openBlock(){
+  data.notepat = data.notepat || {text:"", updated:""};
+  if(!$("blockBg")){
+    const div = document.createElement("div");
+    div.id = "blockBg"; div.className = "modal-bg";
+    div.innerHTML = `<div class="modal" style="width:min(1150px,100%);max-height:92vh;display:flex;flex-direction:column">
+      <header style="display:flex;justify-content:space-between;align-items:center">
+        <h2>\ud83d\udd2d Anteckningsblock <span id="blockStatus" style="font-size:.75rem;color:var(--muted);font-weight:400"></span></h2>
+        <button class="ghost" onclick="closeBlock()" style="border:1px solid var(--border);color:var(--text)">St\u00e4ng</button>
+      </header>
+      <div class="body" style="padding:0;flex:1;display:flex;flex-direction:column;overflow:hidden">
+        <textarea id="blockText" oninput="blockSpara()" placeholder="Skriv m\u00f6tesanteckningar, id\u00e9er, att g\u00f6ra-listor \u2013 vad som helst. Sparas automatiskt och syns f\u00f6r hela avdelningen n\u00e4r mappen \u00e4r ansluten." style="flex:1;width:100%;min-height:55vh;border:none;border-radius:0 0 14px 14px;font:inherit;padding:18px 20px;resize:none;box-shadow:none;background:#fff"></textarea>
+      </div>
+    </div>`;
+    document.body.appendChild(div);
+  }
+  $("blockText").value = data.notepat.text||"";
+  $("blockStatus").textContent = data.notepat.updated? ("Senast \u00e4ndrad: " + new Date(data.notepat.updated).toLocaleString("sv-SE")) : "Ny";
+  $("blockBg").classList.add("open");
+  setTimeout(()=>{ try{ $("blockText").focus(); }catch(e){} }, 50);
+}
+function closeBlock(){
+  blockSpara(true);
+  $("blockBg").classList.remove("open");
+}
+function blockSpara(force){
+  if(!data.notepat) data.notepat = {text:"", updated:""};
+  data.notepat.text = $("blockText").value;
+  if($("blockStatus")) $("blockStatus").textContent = "Sparar\u2026";
+  clearTimeout(blockTimer);
+  const gor = ()=>{
+    data.notepat.updated = new Date().toISOString();
+    persist();
+    if($("blockStatus")) $("blockStatus").textContent = "Sparad " + new Date().toLocaleTimeString("sv-SE").slice(0,5);
+  };
+  if(force) gor(); else blockTimer = setTimeout(gor, 900);
+}
+
 /* ---------- Init ---------- */
 $("deptBar").addEventListener("click", e=>{
   const btn = e.target.closest(".dept"); if(!btn) return;
@@ -2524,7 +2555,7 @@ function renderDeptCounts(){
     d.innerHTML = `${d.dataset.label} <span class="cnt">${n}</span>`;
   });
 }
-function minAvdelning(){ try{ return localStorage.getItem("minAvdelning")||""; }catch(e){ return ""; } }
+function minAvdelning(){ return "va"; }
 function valjAvdelning(){
   if($("m2bg") && $("m2bg").classList.contains("open")) return;
   m2({title:"V\u00e4lj din avdelning", key:"_ingen", i:null,
@@ -2556,7 +2587,7 @@ try{
   doljEtiketter();
 }catch(e){}
 try{ load(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v28.8 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v28.9 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
