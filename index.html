@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v28.19</title>
+<title>Projektregister v28.20</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -115,6 +115,20 @@ body.dark .drop-zone .dz-big{color:#a8c68f}
 body.dark .empty{background:#1c231a;color:#98a892}
 body.dark .dept.active{background:#e4ece0;color:#2f5c1e}
 body.dark .card{background:#1c231a}
+body.dark .card-h h3{color:#e4ece0}
+body.dark .card-h{border-bottom-color:#33402b}
+body.dark h4{color:#c9d4c4}
+body.dark h3{color:#e4ece0}
+body.dark .rail .rw h4{color:#98a892}
+body.dark b{color:inherit}
+body.dark .budget{color:#98a892}
+body.dark .cat{color:#98a892}
+body.dark .file-row{border-color:#33402b;color:#e4ece0}
+body.dark .contact{border-color:#33402b;color:#e4ece0}
+body.dark .etapp{border-color:#33402b;color:#e4ece0}
+body.dark .etapp .e-namn{color:#e4ece0}
+body.dark .etapp .e-datum{color:#98a892}
+body.dark .meta{color:#98a892}
 body.dark footer.app{color:#98a892}
 /* inline-ställda ljusa färger i listor/kort/rader -> mörka motsvarigheter */
 body.dark [style*="background:#fff"]{background:#161c14!important;color:#e4ece0!important}
@@ -214,7 +228,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.19</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.20</b></div>
     </div>
   </div>
   <div class="actions">
@@ -303,7 +317,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.19 – mörkt läge: komplett mörk stil</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.20 – mörkt läge: rubriker + listor</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2810,7 +2824,7 @@ try{
   doljEtiketter();
 }catch(e){}
 try{ load(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v28.19 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v28.20 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
