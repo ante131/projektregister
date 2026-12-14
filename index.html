@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v28.23</title>
+<title>Projektregister v28.24</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -151,6 +151,16 @@ body.dark [style*="color:#54783c"]{color:#8ec069!important}
 body.dark [style*="color:#2f332b"]{color:#e4ece0!important}
 body.dark [style*="color:#475569"]{color:#c9d4c4!important}
 .modal-bg.open{display:flex}
+.blockTools{display:flex;gap:6px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--border);background:#fff;flex-wrap:wrap}
+.bt{min-width:30px;padding:4px 8px;border:1px solid var(--border);border-radius:7px;background:#fff;cursor:pointer}
+.bt:hover{background:#f0f5ec}
+.blockEdit:empty::before{content:"Skriv m\u00f6tesanteckningar, id\u00e9er, att g\u00f6ra-listor \u2013 vad som helst. Sparas automatiskt och syns f\u00f6r hela avdelningen n\u00e4r mappen \u00e4r ansluten.";color:#9aa894}
+body.dark .blockTools{background:#232c20}
+body.dark .bt{background:#232c20;color:#e4ece0;border-color:#33402b}
+body.dark .bt:hover{background:#2a3326}
+body.dark #blockStorlek{background:#161c14;color:#e4ece0}
+body.dark #blockText{background:#161c14!important;color:#e4ece0}
+.blockEdit p{margin:.2em 0}
 
 .modal{background:#fff;border-radius:18px;width:min(680px,100%);box-shadow:0 20px 50px rgba(0,0,0,.25);animation:pop .15s ease}
 @keyframes pop{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
@@ -229,7 +239,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.23</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.24</b></div>
     </div>
   </div>
   <div class="actions">
@@ -318,7 +328,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.23 – anteckningar kan aldrig försvinna</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.24 – skrivverktyg i anteckningsblocket</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -1681,7 +1691,7 @@ function renderNotes(p){
     <div class="body">${fasta.map(sd=>`
       <div class="note" style="border-left:4px solid var(--accent)">
         <b>${esc(sd.rubrik||"Namnl\u00f6s sida")}</b>
-        <div style="white-space:pre-wrap;margin-top:4px">${esc(sd.text||"")}</div>
+        <div style="margin-top:4px">${blockTillHtml(sd.text||"")}</div>
         <div class="meta"><span>Fr\u00e5n anteckningsblocket${sd.updated? " \u00b7 "+new Date(sd.updated).toLocaleString("sv-SE"):""}</span>
         <span><button class="btn-sm secondary" onclick="blockOppna('${sd.id}')">\u270f\ufe0f Redigera i blocket</button></span></div>
       </div>`).join("")}
@@ -2688,7 +2698,22 @@ function openBlock(){
             <button class="btn-sm secondary" onclick="blockBytNamn()" title="Byt namn p\u00e5 sidan">\u270f\ufe0f</button>
             <button class="btn-sm secondary" style="color:var(--danger)" onclick="blockTabortSida()" title="Ta bort aktuell sida">\ud83d\uddd1</button>
           </div>
-          <textarea id="blockText" oninput="blockSpara()" placeholder="Skriv m\u00f6tesanteckningar, id\u00e9er, att g\u00f6ra-listor \u2013 vad som helst. Sparas automatiskt och syns f\u00f6r hela avdelningen n\u00e4r mappen \u00e4r ansluten." style="flex:1;width:100%;min-height:50vh;border:none;font:inherit;padding:14px 18px;resize:none;box-shadow:none;background:#fff"></textarea>
+          <div class="blockTools">
+            <button class="bt" onclick="blockFmt('bold')" title="Fet stil"><b>B</b></button>
+            <button class="bt" onclick="blockFmt('italic')" title="Kursiv"><i>K</i></button>
+            <button class="bt" onclick="blockFmt('underline')" title="Understrykning"><u>U</u></button>
+            <select id="blockStorlek" onchange="blockStorlekByt(this.value)" title="Teckenstorlek" style="padding:3px 6px;border:1px solid var(--border);border-radius:7px">
+              <option value="">Storlek\u2026</option>
+              <option value="2">Liten</option>
+              <option value="3">Normal</option>
+              <option value="5">Stor</option>
+              <option value="7">J\u00e4ttestor</option>
+            </select>
+            <input type="color" id="blockFarg" onchange="blockFargByt(this.value)" title="Textf\u00e4rg" style="width:34px;height:26px;padding:0;border:1px solid var(--border);border-radius:7px;background:#fff">
+            <button class="bt" onclick="blockFmt('insertUnorderedList')" title="Punktlista">\u2022 lista</button>
+            <button class="bt" onclick="blockFmt('removeFormat')" title="Rensa formatering">\u2b1c rensa</button>
+          </div>
+          <div id="blockText" contenteditable="true" oninput="blockSpara()" class="blockEdit" style="flex:1;width:100%;min-height:50vh;border:none;font:inherit;padding:14px 18px;resize:none;box-shadow:none;background:#fff;overflow-y:auto;outline:none;text-align:left"></div>
         </div>
       </div>
     </div>`;
@@ -2701,6 +2726,22 @@ function openBlock(){
   $("blockBg").classList.add("open");
   setTimeout(()=>{ try{ $("blockText").focus(); }catch(e){} }, 50);
 }
+function blockFmt(cmd){ $("blockText").focus(); try{ document.execCommand(cmd, false, null); }catch(e){} blockSpara(); }
+function blockStorlekByt(v){ if(!v) return; $("blockText").focus(); try{ document.execCommand("fontSize", false, v); }catch(e){} $("blockStorlek").value=""; blockSpara(); }
+function blockFargByt(v){ $("blockText").focus(); try{ document.execCommand("foreColor", false, v); }catch(e){} blockSpara(); }
+function blockRensa(html){
+  return String(html||"")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi, "")
+    .replace(/ on\w+\s*=\s*"[^"]*"/gi, "")
+    .replace(/ on\w+\s*=\s*'[^']*'/gi, "")
+    .replace(/javascript:/gi, "");
+}
+function blockTillHtml(t){
+  t = String(t||"");
+  if(!/<[a-z!]/i.test(t)) return esc(t).replace(/\n/g, "<br>");
+  return blockRensa(t);
+}
 function blockVisa(){
   const sidor = blockSidor();
   const sida = sidor.find(x=>x.id===aktivSida);
@@ -2709,8 +2750,8 @@ function blockVisa(){
       \ud83d\udcd3 ${esc(sd.rubrik||"Namnl\u00f6s sida")}<br><span style="font-size:.7rem;color:var(--muted)">${sd.updated? new Date(sd.updated).toLocaleDateString("sv-SE") : "ny"}</span></div>`).join("")
     || '<div style="color:var(--muted);font-size:.8rem;padding:8px">Inga sidor \u00e4nnu \u2013 tryck Ny sida.</div>';
   $("blockRubrik").textContent = sida? (sida.rubrik||"Namnl\u00f6s sida") : "\u2013";
-  $("blockText").value = sida? (sida.text||"") : "";
-  $("blockText").readOnly = !sida;
+  $("blockText").innerHTML = sida? blockTillHtml(sida.text||"") : "";
+  try{ $("blockText").contentEditable = sida? "true":"false"; }catch(e){}
   $("blockStatus").textContent = sida && sida.updated? ("Senast \u00e4ndrad: " + new Date(sida.updated).toLocaleString("sv-SE")) : "";
   const pinB = $("blockPin");
   if(pinB){
@@ -2792,7 +2833,7 @@ function blockOppna(id){
 }
 function blockSpara(force){
   const sida = blockSidor().find(x=>x.id===aktivSida); if(!sida) return;
-  const nyText = $("blockText").value;
+  const nyText = $("blockText").innerHTML;
   if(nyText === (sida.text||"")) return;
   sida.text = nyText;
   if($("blockStatus")) $("blockStatus").textContent = "Sparar\u2026";
@@ -2886,7 +2927,7 @@ try{
   doljEtiketter();
 }catch(e){}
 try{ load(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v28.23 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v28.24 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
