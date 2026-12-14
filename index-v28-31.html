@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v28.30</title>
+<title>Projektregister v28.31</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -154,6 +154,8 @@ body.dark [style*="color:#475569"]{color:#c9d4c4!important}
 .blockTools{display:flex;gap:6px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--border);background:#fff;flex-wrap:wrap}
 .bt{min-width:30px;padding:4px 8px;border:1px solid var(--border);border-radius:7px;background:#fff;color:var(--text);cursor:pointer;font-size:.95em}
 .bt:hover{background:#f0f5ec;color:var(--text)}
+#blockSok:focus{outline:2px solid var(--accent)}
+body.dark #blockSok{background:#161c14;color:#e4ece0;border-color:#33402b}
 .blockEdit:empty::before{content:"Skriv mötesanteckningar, idéer, att göra-listor – vad som helst. Sparas automatiskt.";color:#9aa894}
 body.dark .blockTools{background:#232c20}
 body.dark .bt{background:#232c20;color:#e4ece0;border-color:#33402b}
@@ -239,7 +241,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.30</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.31</b></div>
     </div>
   </div>
   <div class="actions">
@@ -328,7 +330,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.30 – Word/PDF/utskrift från blocket</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.31 – sök i alla block-sidor</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2689,6 +2691,7 @@ function openBlock(){
       <div class="body" style="padding:0;flex:1;display:flex;overflow:hidden;border-radius:0 0 14px 14px">
         <div style="width:250px;border-right:1px solid var(--border);background:#f2f6ee;display:flex;flex-direction:column">
           <button class="secondary" style="margin:10px" onclick="blockNySida()">\uff0b Ny sida</button>
+          <input id="blockSok" oninput="blockSokVisa()" placeholder="S\u00f6k i alla sidor\u2026" style="margin:0 10px 8px 10px;padding:6px 9px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:.82rem">
           <div id="blockLista" style="flex:1;overflow-y:auto;padding:0 8px 8px"></div>
         </div>
         <div style="flex:1;display:flex;flex-direction:column;min-width:0">
@@ -2779,6 +2782,40 @@ function blockExportSkrivUt(){
   w.document.close();
   setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 300);
 }
+function blockRenText(html){
+  return blockRensa(html).replace(/<[^>]*>/g, " ").replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/\s+/g," ").trim();
+}
+function blockSokVisa(){
+  const q = (($("blockSok")||{}).value||"").trim().toLowerCase();
+  if(!q){ blockVisa(); return; }
+  const sidor = blockSidor();
+  const traffar = [];
+  sidor.forEach(sd=>{
+    const ren = blockRenText(sd.text||"").toLowerCase();
+    let ix = ren.indexOf(q), antal = 0;
+    while(ix !== -1 && antal < 99){ antal++; ix = ren.indexOf(q, ix+1); }
+    if(antal){
+      const forst = ren.indexOf(q);
+      const fran = Math.max(0, forst-35);
+      const utsnitt = blockRenText(sd.text||"").slice(fran, forst+q.length+55);
+      traffar.push({sd, antal, utsnitt});
+    }
+  });
+  $("blockLista").innerHTML = traffar.length? traffar.map(t=>
+    `<div class="browse-item" onclick="blockOppnaSok('${t.sd.id}')" style="border-radius:8px;padding:8px 10px;margin-bottom:4px;background:#fffbeb;border-left:3px solid var(--gold);cursor:pointer">
+      <b>${esc(t.sd.rubrik||"Namnl\u00f6s sida")}</b> <span style="font-size:.7rem;color:var(--muted)">(${t.antal} tr\u00e4ff${t.antal>1? "ar":""})</span>
+      <div style="font-size:.78rem;color:var(--text);margin-top:2px">\u2026${esc(t.utsnitt)}\u2026</div>
+    </div>`).join("")
+    : '<div style="color:var(--muted);font-size:.8rem;padding:8px">Inga tr\u00e4ffar p\u00e5 "' + esc(q) + '".</div>';
+}
+function blockOppnaSok(id){
+  $("blockSok").value = "";
+  blockVaxla(id);
+  /* markera de forekomster som finns i den oppnade sidan */
+  try{
+    const q = arguments[1]; // ej i bruk
+  }catch(e){}
+}
 function blockVisa(){
   const sidor = blockSidor();
   const sida = sidor.find(x=>x.id===aktivSida);
@@ -2805,6 +2842,7 @@ function blockVisa(){
 function blockVaxla(id){
   blockSpara(true);
   aktivSida = id;
+  if($("blockSok")) $("blockSok").value = "";
   blockVisa();
 }
 function blockNySida(){
@@ -2964,7 +3002,7 @@ try{
   doljEtiketter();
 }catch(e){}
 try{ load(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v28.30 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v28.31 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
