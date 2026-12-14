@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v28.27</title>
+<title>Projektregister v28.28</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -154,7 +154,7 @@ body.dark [style*="color:#475569"]{color:#c9d4c4!important}
 .blockTools{display:flex;gap:6px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--border);background:#fff;flex-wrap:wrap}
 .bt{min-width:30px;padding:4px 8px;border:1px solid var(--border);border-radius:7px;background:#fff;color:var(--text);cursor:pointer;font-size:.95em}
 .bt:hover{background:#f0f5ec;color:var(--text)}
-.blockEdit:empty::before{content:"Skriv m\u00f6tesanteckningar, id\u00e9er, att g\u00f6ra-listor \u2013 vad som helst. Sparas automatiskt och syns f\u00f6r hela avdelningen n\u00e4r mappen \u00e4r ansluten.";color:#9aa894}
+.blockEdit:empty::before{content:"Skriv mötesanteckningar, idéer, att göra-listor – vad som helst. Sparas automatiskt.";color:#9aa894}
 body.dark .blockTools{background:#232c20}
 body.dark .bt{background:#232c20;color:#e4ece0;border-color:#33402b}
 body.dark .bt:hover{background:#2a3326}
@@ -239,7 +239,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.27</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.28</b></div>
     </div>
   </div>
   <div class="actions">
@@ -328,7 +328,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.27 – rullbar skrivyta</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.28 – rullning fixad i blocket</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2686,7 +2686,7 @@ function openBlock(){
         <h2>\ud83d\udd2d Anteckningsblock <span id="blockStatus" style="font-size:.75rem;color:var(--muted);font-weight:400"></span></h2>
         <button class="ghost" onclick="closeBlock()" style="border:1px solid var(--border);color:var(--text)">St\u00e4ng</button>
       </header>
-      <div class="body" style="padding:0;flex:1;display:flex;overflow-y:auto;border-radius:0 0 14px 14px">
+      <div class="body" style="padding:0;flex:1;display:flex;overflow:hidden;border-radius:0 0 14px 14px">
         <div style="width:250px;border-right:1px solid var(--border);background:#f2f6ee;display:flex;flex-direction:column">
           <button class="secondary" style="margin:10px" onclick="blockNySida()">\uff0b Ny sida</button>
           <div id="blockLista" style="flex:1;overflow-y:auto;padding:0 8px 8px"></div>
@@ -2713,7 +2713,9 @@ function openBlock(){
             <button class="bt" onclick="blockFmt('insertUnorderedList')" title="Punktlista">\u2022 lista</button>
             <button class="bt" onclick="blockFmt('removeFormat')" title="Rensa formatering">\u2b1c rensa</button>
           </div>
-          <div id="blockText" contenteditable="true" oninput="blockSpara()" class="blockEdit" style="flex:1;width:100%;min-height:calc(100vh - 80px);border:none;font:inherit;padding:14px 18px;resize:none;box-shadow:none;background:#fff;overflow-y:auto;outline:none;text-align:left"></div>
+          <div style="flex:1;overflow-y:auto;min-height:0">
+            <div id="blockText" contenteditable="true" oninput="blockSpara()" class="blockEdit" style="width:100%;min-height:calc(100vh - 60px);border:none;font:inherit;padding:14px 18px;resize:none;box-shadow:none;background:#fff;outline:none;text-align:left"></div>
+          </div>
         </div>
       </div>
     </div>`;
@@ -2927,7 +2929,7 @@ try{
   doljEtiketter();
 }catch(e){}
 try{ load(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v28.27 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v28.28 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
