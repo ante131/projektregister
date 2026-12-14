@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v28.29</title>
+<title>Projektregister v28.30</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -239,7 +239,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.29</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.30</b></div>
     </div>
   </div>
   <div class="actions">
@@ -328,7 +328,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.29 – storlekar i pixlar</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.30 – Word/PDF/utskrift från blocket</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2695,6 +2695,9 @@ function openBlock(){
           <div style="padding:12px 16px 0 16px;display:flex;gap:8px;align-items:center">
             <b id="blockRubrik" style="font-size:1.05rem;flex:1;cursor:pointer" title="Klicka f\u00f6r att byta namn p\u00e5 sidan" onclick="blockBytNamn()"></b>
             <button class="btn-sm secondary" id="blockPin" onclick="blockFast()" title="F\u00e4st sidan till ett projekt \u2013 inneh\u00e5llet visas d\u00e5 under projektets anteckningar"></button>
+            <button class="btn-sm secondary" onclick="blockExportWord()" title="Ladda ner aktuell sida som Word-dokument (.doc)">&#8681; Word</button>
+            <button class="btn-sm secondary" onclick="blockExportSkrivUt()" title="Skriv ut aktuell sida \u2013 v\u00e4lj &#39;Spara som PDF&#39; i dialogrutan f\u00f6r PDF">&#128196; PDF</button>
+            <button class="btn-sm secondary" onclick="blockExportSkrivUt()" title="Skriv ut aktuell sida">&#128424; Skriv ut</button>
             <button class="btn-sm secondary" onclick="blockBytNamn()" title="Byt namn p\u00e5 sidan">\u270f\ufe0f</button>
             <button class="btn-sm secondary" style="color:var(--danger)" onclick="blockTabortSida()" title="Ta bort aktuell sida">\ud83d\uddd1</button>
           </div>
@@ -2756,6 +2759,25 @@ function blockTillHtml(t){
   t = String(t||"");
   if(!/<[a-z!]/i.test(t)) return esc(t).replace(/\n/g, "<br>");
   return blockRensa(t);
+}
+function blockFilnamn(rubrik){
+  return (rubrik||"anteckningar").replace(/[\\/:*?"<>|]/g,"_").slice(0,60) + " " + stamp();
+}
+function blockExportWord(){
+  blockSpara(true);
+  const sida = blockSidor().find(x=>x.id===aktivSida); if(!sida) return;
+  const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>' + esc(sida.rubrik||"Anteckningar") + '</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.4}h2{color:#54783c}</style></head><body><h2>' + esc(sida.rubrik||"Namnl\u00f6s sida") + '</h2>' + blockRensa(sida.text||"") + '<p style="color:#68735f;font-size:8pt">Uppvidinge kommun \u00b7 VA \u00b7 Anteckningsblock \u2013 ' + new Date().toLocaleString("sv-SE") + '</p></body></html>';
+  download(blockFilnamn(sida.rubrik) + ".doc", "\ufeff" + html, "application/msword");
+  toast("\u2b07 Word-dokument laddat ner.");
+}
+function blockExportSkrivUt(){
+  blockSpara(true);
+  const sida = blockSidor().find(x=>x.id===aktivSida); if(!sida) return;
+  const w = window.open("", "_blank");
+  if(!w){ toast("\u26a0\ufe0f Blockera inte popup-f\u00f6nster \u2013 utskrift beh\u00f6ver ett s\u00e5dant."); return; }
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(sida.rubrik||"Anteckningar") + '</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#2f332b;padding:28px;line-height:1.5;max-width:800px;margin:0 auto}h1{font-size:1.3rem;color:#54783c}hr{border:none;border-top:1px solid #dde6d5}footer{color:#68735f;font-size:.75rem;margin-top:24px}</style></head><body><h1>' + esc(sida.rubrik||"Namnl\u00f6s sida") + '</h1>' + blockRensa(sida.text||"") + '<hr><footer>Uppvidinge kommun \u00b7 VA \u00b7 Anteckningsblock \u2013 ' + new Date().toLocaleString("sv-SE") + '</footer></body></html>');
+  w.document.close();
+  setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 300);
 }
 function blockVisa(){
   const sidor = blockSidor();
@@ -2942,7 +2964,7 @@ try{
   doljEtiketter();
 }catch(e){}
 try{ load(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v28.29 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v28.30 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
