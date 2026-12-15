@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v28.53</title>
+<title>Projektregister v28.54</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -241,7 +241,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.53</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.54</b></div>
     </div>
   </div>
   <div class="actions">
@@ -330,7 +330,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.53 – inget blinkande vid dra-och-släpp av filer</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.54 – papperskorgen omfattar nu även undermappar</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2595,7 +2595,10 @@ function mappTradRita(fid){
   const sorter = (($("mappSort-"+fid)||{}).value)||"namn";
   const dolda = mappDoldaSet(fid);
   const visaDolda = !!mappVisaDolda[fid];
-  const listan = filer.filter(x=> (visaDolda || !dolda.has(x.path)) && (!q || String(x.filnamn||"").toLowerCase().includes(q)));
+  const filPathSet = new Set(filer.map(x=>x.path));
+  const doldaMappar = Array.from(dolda).filter(v=>!filPathSet.has(v));
+  function arDoldSokvag(sv){ return doldaMappar.some(fp=> sv===fp || String(sv||"").startsWith(fp+"/")); }
+  const listan = filer.filter(x=> (visaDolda || (!dolda.has(x.path) && !arDoldSokvag(x.path))) && (!q || String(x.filnamn||"").toLowerCase().includes(q)));
   let nodNr = 0;
   function byggTrad2(){
     const rot = {namn:"", mappar:{}, filer:[]};
@@ -2609,7 +2612,7 @@ function mappTradRita(fid){
       }
       nod.filer.push(x);
     });
-    dirt.forEach(d=>{
+    dirt.forEach(d=>{ if(!visaDolda && arDoldSokvag(d.path)) return;
       const delar = String(d.path||"").split("/").filter(Boolean);
       let nod = rot;
       delar.forEach(n=>{ if(!nod.mappar[n]) nod.mappar[n] = {namn:n, sokvag:(nod.sokvag? nod.sokvag+"/":"")+n, mappar:{}, filer:[]}; nod = nod.mappar[n]; });
@@ -2619,15 +2622,15 @@ function mappTradRita(fid){
   function filRad2(x){
     const meta = [x.storlek!=null? (x.storlek>=1048576? (x.storlek/1048576).toFixed(1)+" MB" : Math.max(1,Math.round(x.storlek/1024))+" kB") : "", x.sist? new Date(x.sist).toLocaleDateString("sv-SE") : ""].filter(Boolean).join(" \u00b7 ");
     const pappa = String(x.path||"").split("/").slice(0,-1).join("/");
-    const arDold = mappDoldaSet(fid).has(x.path);
+    const arDold = arDoldSokvag(x.path); const direktDold = dolda.has(x.path);
     const stil = arDold? "margin:3px 0;display:flex;justify-content:space-between;gap:8px;align-items:center;opacity:.55":"margin:3px 0;display:flex;justify-content:space-between;gap:8px;align-items:center";
-    return `<div class="file-row" style="${stil}" draggable="true" ondragstart="mappFilDra(event,'${esc(fid)}',${x._ix})" ondragover="mappOver(event,this)" ondragleave="mappUt(event,this)" ondrop="mappFilSlapp(event,'${esc(fid)}','${esc(pappa)}',this)" title="${arDold? "Raderad \u2013 ligger i papperskorgen":"Dra filen till en mapp f\u00f6r att flytta den"}">${arDold? `<button class="icon-btn" title="\u00c5terst\u00e4ll filen (tar bort den ur papperskorgen)" onclick="mappAvdoldaMappFil('${esc(fid)}',${x._ix})">\ud83d\udc41</button>`:""}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x.filnamn)}">${filIkonG(x.filnamn)} ${esc(x.filnamn)} <span style="color:var(--muted);font-size:.74rem">${meta}</span></span><span style="display:flex;gap:6px;flex-shrink:0">${ arOfficeFil(x.filnamn) && !x.ext? `<button class="mail-btn" style="border:none;cursor:pointer" title="\u00d6ppna i ${filTypNamn(x.filnamn)} Online" onclick="oppnaOfficeFil('${esc(fid)}',${x._ix},true)">${filIkonG(x.filnamn)} ${filTypNamn(x.filnamn)}</button>`:"" }<button class="mail-btn" style="border:none;cursor:pointer" onclick="openFolderItemVisa('${esc(fid)}',${x._ix})">\u00d6ppna</button><button class="mail-btn" style="border:none;cursor:pointer" onclick="openFolderItem('${esc(fid)}',${x._ix})">H\u00e4mta</button><button class="icon-btn" title="Radera filen fr\u00e5n projektet \u2013 l\u00e4ggs i papperskorgen och kan \u00e5terst\u00e4llas (filen raderas inte i SharePoint)" onclick="mappDoldaMappFil('${esc(fid)}',${x._ix})">\ud83d\uddd1</button></span></div>`;
+    return `<div class="file-row" style="${stil}" draggable="true" ondragstart="mappFilDra(event,'${esc(fid)}',${x._ix})" ondragover="mappOver(event,this)" ondragleave="mappUt(event,this)" ondrop="mappFilSlapp(event,'${esc(fid)}','${esc(pappa)}',this)" title="${arDold? "Raderad \u2013 ligger i papperskorgen":"Dra filen till en mapp f\u00f6r att flytta den"}">${direktDold? `<button class="icon-btn" title="\u00c5terst\u00e4ll filen (tar bort den ur papperskorgen)" onclick="mappAvdoldaMappFil('${esc(fid)}',${x._ix})">\ud83d\udc41</button>`:""}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x.filnamn)}">${filIkonG(x.filnamn)} ${esc(x.filnamn)} <span style="color:var(--muted);font-size:.74rem">${meta}</span></span><span style="display:flex;gap:6px;flex-shrink:0">${ arOfficeFil(x.filnamn) && !x.ext? `<button class="mail-btn" style="border:none;cursor:pointer" title="\u00d6ppna i ${filTypNamn(x.filnamn)} Online" onclick="oppnaOfficeFil('${esc(fid)}',${x._ix},true)">${filIkonG(x.filnamn)} ${filTypNamn(x.filnamn)}</button>`:"" }<button class="mail-btn" style="border:none;cursor:pointer" onclick="openFolderItemVisa('${esc(fid)}',${x._ix})">\u00d6ppna</button><button class="mail-btn" style="border:none;cursor:pointer" onclick="openFolderItem('${esc(fid)}',${x._ix})">H\u00e4mta</button><button class="icon-btn" title="Radera filen fr\u00e5n projektet \u2013 l\u00e4ggs i papperskorgen och kan \u00e5terst\u00e4llas (filen raderas inte i SharePoint)" onclick="mappDoldaMappFil('${esc(fid)}',${x._ix})">\ud83d\uddd1</button></span></div>`;
   }
   const target = $("mapplist-"+fid);
   if(!target) return;
   const doljKnapp = $("mappDoldaBtn-"+fid);
   if(doljKnapp){
-    const antalDolda = filer.filter(x=>dolda.has(x.path)).length;
+    const antalDolda = filer.filter(x=>dolda.has(x.path)||arDoldSokvag(x.path)).length + doldaMappar.length;
     doljKnapp.textContent = (visaDolda? "🗑 Stäng papperskorgen" : "🗑 Papperskorgen") + (antalDolda? " ("+antalDolda+")" : "");
     doljKnapp.style.display = antalDolda? "":"none";
   }
@@ -2638,7 +2641,7 @@ function mappTradRita(fid){
       const idn = "mappnod2-"+fid+"-"+nodNr;
       let antal = 0;
       (function rakta2(n){ antal += n.filer.length; Object.values(n.mappar).forEach(rakta2); })(m);
-      html += `<div><div class="file-row" style="margin:3px 0;cursor:pointer;display:flex;justify-content:space-between;gap:6px;align-items:center" onclick="mappNodVaxla('${idn}',this)" ondragover="mappOver(event,this)" ondragleave="mappUt(event,this)" ondrop="mappFilSlapp(event,'${esc(fid)}','${esc(m.sokvag)}',this)" title="Dra filer hit f\u00f6r att l\u00e4gga dem i mappen"><span style="padding-left:${djup*14}px"><span class="mapp-pil">\u25be</span> \ud83d\udcc1 <b>${esc(m.namn)}</b> <span style="color:var(--muted);font-size:.74rem">(${antal})</span></span></div><div id="${idn}" style="padding-left:${(djup+1)*14}px">${renderNod2(m, djup+1)}</div></div>`;
+      html += `<div><div class="file-row" style="${arDoldSokvag(m.sokvag)? "opacity:.55;":""}margin:3px 0;cursor:pointer;display:flex;justify-content:space-between;gap:6px;align-items:center" onclick="mappNodVaxla('${idn}',this)" ondragover="mappOver(event,this)" ondragleave="mappUt(event,this)" ondrop="mappFilSlapp(event,'${esc(fid)}','${esc(m.sokvag)}',this)" title="Dra filer hit f\u00f6r att l\u00e4gga dem i mappen"><span style="padding-left:${djup*14}px"><span class="mapp-pil">\u25be</span> \ud83d\udcc1 <b>${esc(m.namn)}</b> <span style="color:var(--muted);font-size:.74rem">(${antal})</span></span><span style="display:flex;gap:6px;flex-shrink:0">${ arDoldSokvag(m.sokvag)? (visaDolda? `<button class="icon-btn" title="\u00c5terst\u00e4ll mappen (tar bort den ur papperskorgen)" onclick="event.stopPropagation();mappAvdoldaUndermapp('${esc(fid)}','${esc(m.sokvag)}')">\ud83d\udc41</button>`:"") : `<button class="icon-btn" title="Radera mappen fr\u00e5n projektet \u2013 l\u00e4ggs i papperskorgen och kan \u00e5terst\u00e4llas (mappen och filerna raderas inte i SharePoint)" onclick="event.stopPropagation();mappDoldaUndermapp('${esc(fid)}','${esc(m.sokvag)}')">\ud83d\uddd1</button>` }</span></div><div id="${idn}" style="padding-left:${(djup+1)*14}px">${renderNod2(m, djup+1)}</div></div>`;
     });
     const f2 = nod.filer.slice().sort((a,b)=>{
       if(sorter === "datum") return (b.sist||0)-(a.sist||0);
@@ -2677,6 +2680,19 @@ function mappAvdoldaMappFil(fid, ix){
   const p = getDetail(); if(!p) return;
   const x = (folderItems[fid]||[])[ix]; if(!x) return;
   p.doldaMappFiler = (p.doldaMappFiler||[]).filter(v=>v!==x.path);
+  markP(p); autosave();
+  mappTradRita(fid);
+}
+function mappDoldaUndermapp(fid, sokvag){
+  const p = getDetail(); if(!p || !sokvag) return;
+  p.doldaMappFiler = (p.doldaMappFiler||[]).filter(v=>v!==sokvag).concat([sokvag]);
+  markP(p); autosave();
+  toast("\ud83d\uddd1 Mappen lades i papperskorgen \u2013 mappen och filerna finns kvar i SharePoint och kan \u00e5terst\u00e4llas.");
+  mappVisaDolda[fid] = false; mappTradRita(fid);
+}
+function mappAvdoldaUndermapp(fid, sokvag){
+  const p = getDetail(); if(!p) return;
+  p.doldaMappFiler = (p.doldaMappFiler||[]).filter(v=>v!==sokvag);
   markP(p); autosave();
   mappTradRita(fid);
 }
@@ -3497,7 +3513,7 @@ try{
   doljEtiketter();
 }catch(e){}
 try{ load(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v28.53 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v28.54 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
