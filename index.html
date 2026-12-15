@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v29.29</title>
+<title>Projektregister v29.30</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,13 +242,12 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 29.29</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 29.30</b></div>
     </div>
   </div>
   <div class="actions">
       <span class="saveinfo" id="saveInfo">Senast sparat: –</span>
-      <button id="vilaBtn" title="Viloläge: appen läser och skriver INTE automatiskt mot mappen – synk bara när du trycker Synka nu-knappen. Används vid felsökning." style="display:none" onclick="vilaVaxla()">⏸ Viloläge: AV</button>
-      <button id="sharedBtn" title="Koppla appen mot den gemensamma SharePoint-mappen – du får en egen datafil och läser in kollegors" style="display:none" onclick="connectFolder()">📁 Anslut gemensam mapp</button>
+            <button id="sharedBtn" title="Koppla appen mot den gemensamma SharePoint-mappen – du får en egen datafil och läser in kollegors" style="display:none" onclick="connectFolder()">📁 Anslut gemensam mapp</button>
       <span class="saveinfo" id="sharedStatus" style="display:none"></span>
       <button id="syncBtn" style="display:none" title="Hämta andras ändringar och spara till filen nu" onclick="syncNow()">🔄 Synka nu</button>
       <button onclick="saveAll()" title="Spara nu (Ctrl+S)">💾 Spara</button>
@@ -332,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 29.29 – fillistan läser ENBART filnamn – inga metadataanrop (storlek/datum) alls</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 29.30 – Viloläget borttaget (frysningarna är fixade) – automatisk synk var minut</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -639,18 +638,9 @@ async function webWrite(force){
     if(sharedErr===1) toast("\u26a0 Kunde inte spara till SharePoint: " + e.message);
   }
 }
-function vilaLage(){ try{ return localStorage.getItem("vilaLage") === "1"; }catch(e){ return false; } }
-function vilaVaxla(){
-  try{ localStorage.setItem("vilaLage", vilaLage()? "0" : "1"); }catch(e){}
-  const b = document.getElementById("vilaBtn");
-  if(b){ b.textContent = vilaLage()? "⏸ Viloläge: PÅ" : "⏸ Viloläge: AV"; }
-  if(vilaLage()) toast("⏸ Viloläge på: automatisk synk och aktivitet är avstängda. Tryck 🔄 Synka nu för att synka manuellt.");
-  else { toast("⏸ Viloläge av: automatisk synk är aktiv igen."); refreshFromShared(true); lasAktivitet(); }
-}
 function sharedUI(){
   const btn = $("sharedBtn"), st = $("sharedStatus"), sb = $("syncBtn");
-  const vb2 = document.getElementById("vilaBtn"); if(vb2){ vb2.style.display = ""; vb2.textContent = vilaLage()? "⏸ Viloläge: PÅ" : "⏸ Viloläge: AV"; }
-  if(webbMode){ if(sb) sb.style.display=""; return; }
+    if(webbMode){ if(sb) sb.style.display=""; return; }
   if(!canFS){ btn.style.display="none"; st.style.display="none"; if(sb) sb.style.display="none"; return; }
   btn.style.display = (sharedDir || webbMode)? "none":"";
   if(sb) sb.style.display = sharedDir? "":"none";
@@ -1331,8 +1321,8 @@ async function lasAktivitet(){
     renderRail();
   }catch(e){}
 }
-setInterval(()=>{ if(vilaLage()) return; skrivAktivitet(); lasAktivitet(); kollaNyaMeddelanden(); }, 60000);
-document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && !vilaLage() && (sharedDir || webbMode)){ skrivAktivitet(); lasAktivitet(); } });
+setInterval(()=>{ skrivAktivitet(); lasAktivitet(); kollaNyaMeddelanden(); }, 60000);
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && (sharedDir || webbMode)){ skrivAktivitet(); lasAktivitet(); } });
 /* Forhindra att webblasaren oppnar en fil som tappas utanfor en dropzon */
 document.addEventListener("dragover", e=>{ try{ if(e.dataTransfer && Array.from(e.dataTransfer.types||[]).includes("Files")) e.preventDefault(); }catch(err){} });
 document.addEventListener("drop", e=>{ try{ if(e.dataTransfer && Array.from(e.dataTransfer.types||[]).includes("Files")) e.preventDefault(); }catch(err){} });
@@ -1342,8 +1332,8 @@ function mappFilOppna(fid, ix){
   else openFolderItemVisa(fid, ix);
 }
 skrivAktivitet();
-setInterval(()=>{ if(!vilaLage()) refreshFromShared(false); }, 60000);
-document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && !vilaLage()) refreshFromShared(false); });
+setInterval(()=>refreshFromShared(false), 60000);
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) refreshFromShared(false); });
 
 /* ---------- Etappvarningar ---------- */
 function daysLeft(datum){
@@ -3908,7 +3898,7 @@ try{
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v29.29 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v29.30 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
@@ -3938,7 +3928,7 @@ try{
   ["dragleave","drop"].forEach(evname=>dz.addEventListener(evname, e=>{ if(evname==="drop"){ csharpDrop(e); } else { dz.classList.remove("hover"); } }));
   dz.addEventListener("click", ()=>connectFolder());
 })();
-setTimeout(()=>{ try{ if(vilaLage()) { toast("\u23f8 Vilol\u00e4ge \u00e4r p\u00e5 \u2013 ingen mappsynk k\u00f6rs. Tryck \ud83d\udd04 Synka nu n\u00e4r du vill."); } else autoConnect(); }catch(e){} }, 4000); /* mjukstart: lat sidan rendera klar fore mapplasning */
+setTimeout(()=>{ try{ autoConnect(); }catch(e){} }, 4000); /* mjukstart: lat sidan rendera klar fore mapplasning */
 if(canFS && !data.hintShared){ setTimeout(()=>{ toast("💡 Tips: klicka på 📁 Anslut gemensam mapp (överst) och välj er SharePoint-mapp – du får en egen datafil (projektdata-dittnamn.json) och appen läser automatiskt in kollegors filer. Konfliktkopior skapas inte."); data.hintShared = true; persist(); }, 1500); }
 </script>
 </body>
