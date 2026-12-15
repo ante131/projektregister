@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v28.31</title>
+<title>Projektregister v28.32</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -241,7 +241,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.31</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.32</b></div>
     </div>
   </div>
   <div class="actions">
@@ -330,7 +330,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.31 – sök i alla block-sidor</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.32 – minimerade fästa sidor</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -1692,10 +1692,15 @@ function renderNotes(p){
     <div class="card-h"><h3>\ud83d\udccc F\u00e4sta anteckningsblock-sidor</h3></div>
     <div class="body">${fasta.map(sd=>`
       <div class="note" style="border-left:4px solid var(--accent)">
-        <b>${esc(sd.rubrik||"Namnl\u00f6s sida")}</b>
-        <div style="margin-top:4px">${blockTillHtml(sd.text||"")}</div>
-        <div class="meta"><span>Fr\u00e5n anteckningsblocket${sd.updated? " \u00b7 "+new Date(sd.updated).toLocaleString("sv-SE"):""}</span>
-        <span><button class="btn-sm secondary" onclick="blockOppna('${sd.id}')">\u270f\ufe0f Redigera i blocket</button></span></div>
+        <div onclick="blockFastVaxla('fast-${sd.id}',this)" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <b>\ud83d\udcd3 ${esc(sd.rubrik||"Namnl\u00f6s sida")}</b>
+          <span style="color:var(--muted);font-size:.75rem;white-space:nowrap">\u25b8 visa${sd.updated? " \u00b7 "+new Date(sd.updated).toLocaleDateString("sv-SE"):""}</span>
+        </div>
+        <div id="fast-${sd.id}" style="display:none">
+          <div style="margin-top:6px">${blockTillHtml(sd.text||"")}</div>
+          <div class="meta"><span>Fr\u00e5n anteckningsblocket${sd.updated? " \u00b7 "+new Date(sd.updated).toLocaleString("sv-SE"):""}</span>
+          <span><button class="btn-sm secondary" onclick="blockOppna('${sd.id}')">\u270f\ufe0f Redigera i blocket</button></span></div>
+        </div>
       </div>`).join("")}
       <span style="color:var(--muted);font-size:.78rem">F\u00e4sta sidor redigeras i Anteckningsblocket \u2013 \u00e4ndringar syns h\u00e4r automatiskt.</span>
     </div></div>` : "";
@@ -2816,6 +2821,14 @@ function blockOppnaSok(id){
     const q = arguments[1]; // ej i bruk
   }catch(e){}
 }
+function blockFastVaxla(id, rubrikRad){
+  const el = $(id);
+  if(!el) return;
+  const dolm = el.style.display !== "none";
+  el.style.display = dolm? "none":"";
+  const pils = rubrikRad.querySelector("span");
+  if(pils) pils.textContent = (dolm? "\u25b8 visa" : "\u25be d\u00f6lj") + (pils.textContent.includes("\u00b7")? " \u00b7 " + pils.textContent.split("\u00b7")[1] : "");
+}
 function blockVisa(){
   const sidor = blockSidor();
   const sida = sidor.find(x=>x.id===aktivSida);
@@ -3002,7 +3015,7 @@ try{
   doljEtiketter();
 }catch(e){}
 try{ load(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v28.31 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v28.32 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
