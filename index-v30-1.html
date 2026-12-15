@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v30.0</title>
+<title>Projektregister v30.1</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 30.0</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 30.1</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 30.0 – Filhantering via SharePoint i webbläget (REST) – inga lokala OneDrive-läsningar</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 30.1 – Filhantering via SharePoint (REST) – hittar rätt mapp även via SharePoint-bibliotekslänken</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -557,7 +557,24 @@ function fileNameFor(namn){
 const AR_WEBB = /^https:/i.test((location.protocol||""));
 let webbMode = false;
 function spFolderUrl(){
-  try{ return decodeURI(location.pathname).replace(/\/[^\/]*\.html?$/i, "") || "/"; }catch(e){ return "/"; }
+  try{
+    let p = decodeURI(location.pathname||"");
+    /* Normalfallet: appen öppnad på sin egen adress .../mapp/Projektregister.html */
+    if(/\.html?$/i.test(p)) return p.slice(0, p.lastIndexOf("/")) || "/";
+    /* v30.1: SharePoint visar appen på bibliotekssidan .../Forms/AllItems.aspx?...&id=%2F...%2Findex.html
+       filens riktiga sökväg ligger då i id-parametern – använd den */
+    let id = null;
+    try{ id = new URLSearchParams(location.search).get("id"); }catch(e){}
+    if(id){
+      try{ id = decodeURIComponent(id); }catch(e2){}
+      if(/\.html?$/i.test(id)) return id.slice(0, id.lastIndexOf("/")) || "/";
+      return String(id).replace(/\/+$/, "");
+    }
+    /* säkerhet: klipp bort intern Forms-mapp i biblioteksadressen */
+    const fi = p.toLowerCase().indexOf("/forms/");
+    if(fi > 0) return p.slice(0, fi) || "/";
+    return "/";
+  }catch(e){ return "/"; }
 }
 let spDigestV = null, spDigestT = 0;
 async function spDigest(){
@@ -1098,7 +1115,7 @@ async function writeSharedNow(force){
 }
 function updateSharedStatus(){
   const st = $("sharedStatus");
-  if(webbMode){ st.style.display=""; st.textContent = "\ud83d\udd17 SharePoint (direkt) \u00b7 Min fil: " + (ownEntryName||"\u2013") + " \u00b7 " + data.projects.length + " projekt totalt \u00b7 synk " + new Date().toLocaleTimeString("sv-SE",{hour:"2-digit",minute:"2-digit"}); return; }
+  if(webbMode){ st.style.display=""; st.textContent = "\ud83d\udd17 SharePoint (direkt) \u00b7 Min fil: " + (ownEntryName||"\u2013") + " \u00b7 " + data.projects.length + " projekt totalt \u00b7 Mapp: " + (spFolderUrl().split("/").filter(Boolean).pop() || "?") + " \u00b7 synk " + new Date().toLocaleTimeString("sv-SE",{hour:"2-digit",minute:"2-digit"}); return; }
   if(!sharedDir){ st.style.display="none"; return; }
   st.style.display = "";
   st.textContent = "\ud83d\udd17 Mapp: " + (sharedDirName||"mapp") + " \u00b7 Min fil: " + ownEntryName + " \u00b7 " + data.projects.length + " projekt totalt \u00b7 synk " + new Date().toLocaleTimeString("sv-SE",{hour:"2-digit",minute:"2-digit"});
@@ -4054,7 +4071,7 @@ try{
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v30.0 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v30.1 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
