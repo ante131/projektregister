@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v29.21</title>
+<title>Projektregister v29.22</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 29.21</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 29.22</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 29.21 – mjukstart: synk väntar 4 s efter appstart och intervallen har sänkts (mindre tryck på OneDrive)</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 29.22 – en mappläsning per 25 s delas av synk och aktiviteter (halverar trycket)</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -1065,19 +1065,30 @@ function scheduleShared(){
   sharedTimer = setTimeout(writeSharedNow, 2500);
 }
 /* Automatisk synkning: las alla datafiler i mappen och sl ihop dem */
+let mappLista = { t: 0, namn: [] };
+async function lasMappLista(max){
+  if(!sharedDir) return mappLista.namn;
+  if(Date.now() - mappLista.t < 25000) return mappLista.namn; /* cacha: en läsning per 25 s räcker */
+  const ut = [];
+  let n = 0;
+  try{
+    for await (const en of sharedDir.values()){ ut.push(en.name); n++; if(n > (max||600)) break; }
+    mappLista = { t: Date.now(), namn: ut };
+  }catch(e){}
+  return ut;
+}
 async function refreshFromShared(quiet){
   if(webbMode){ await webRefresh(quiet); return; }
   if(!sharedDir || !ownEntryName) return;
   try{
-    let addedTot=0, updTot=0, read=0, raknare=0;
-    for await (const entry of sharedDir.values()){
-      raknare++;
-      if(raknare > 600){ if(!quiet) toast("\u26a0 Mappen inneh\u00e5ller mycket många poster \u2013 inl\u00e4sningen \u00e4r begr\u00e4nsad. Kontrollera att r\u00e4tt mapp \u00e4r vald."); break; }
-      if(entry.kind !== "file" || !/\.json$/i.test(entry.name)) continue;
-      if(entry.name === ownEntryName) continue;
+    let addedTot=0, updTot=0, read=0;
+    const namnLista = await lasMappLista(600);
+    for(const namn of namnLista){
+      if(!/\.json$/i.test(namn) || namn === ownEntryName) continue;
       let src = null;
       try{
-        const f = await entry.getFile();
+        const fh = await sharedDir.getFileHandle(namn);
+        const f = await fh.getFile();
         if(f.size) src = JSON.parse(await f.text());
       }catch(e){}
       if(!src || !Array.isArray(src.projects)) continue;
@@ -1291,13 +1302,12 @@ async function lasAktivitet(){
   if(!sharedDir){ aktivLista = []; return; }
   const nu = Date.now(); const ut = [];
   try{
-    let raknare = 0;
-    for await (const entry of sharedDir.values()){
-      raknare++;
-      if(raknare > 300) break;
-      if(entry.kind !== "file" || !/^aktiv-.*\.json$/i.test(entry.name)) continue;
+    const listaA = await lasMappLista(600);
+    for(const namnA of listaA){
+      if(!/^aktiv-.*\.json$/i.test(namnA)) continue;
       try{
-        const f = await entry.getFile();
+        const fhA = await sharedDir.getFileHandle(namnA);
+        const f = await fhA.getFile();
         if(!f.size) continue;
         const a = JSON.parse(await f.text());
         const alder = nu - new Date(a.sist||0).getTime();
@@ -3886,7 +3896,7 @@ try{
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v29.21 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v29.22 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
