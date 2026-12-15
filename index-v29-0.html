@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v28.55</title>
+<title>Projektregister v29.0</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -241,7 +241,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.55</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 29.0</b></div>
     </div>
   </div>
   <div class="actions">
@@ -330,7 +330,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.55 – enklare första uppstart: synkad mappguide med kopiera-knapp</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 29.0 – SharePoint-läge: synka direkt via webblänken, ingen mappval behövs</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -552,10 +552,96 @@ function getUser(){
 function fileNameFor(namn){
   return "projektdata-" + namn.toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"") + ".json";
 }
+/* --- Webb-lage (SharePoint i webblasaren): sync direkt via SharePoint, ingen mapp --- */
+const AR_WEBB = /^https:/i.test((location.protocol||""));
+let webbMode = false;
+function spFolderUrl(){
+  try{ return decodeURI(location.pathname).replace(/\/[^\/]*\.html?$/i, "") || "/"; }catch(e){ return "/"; }
+}
+let spDigestV = null, spDigestT = 0;
+async function spDigest(){
+  if(spDigestV && Date.now() < spDigestT) return spDigestV;
+  const r = await fetch(location.origin + "/_api/contextinfo", {method:"POST", credentials:"same-origin", headers:{Accept:"application/json;odata=nometadata"}});
+  if(!r.ok) throw Error("digest " + r.status);
+  const j = await r.json();
+  spDigestV = j.GetContextWebInformation.FormDigestValue;
+  spDigestT = Date.now() + 20*60*1000;
+  return spDigestV;
+}
+async function spFiler(){
+  const url = location.origin + "/_api/web/GetFolderByServerRelativeUrl(@f)/Files?@f='" + encodeURIComponent(spFolderUrl()) + "'&$select=Name";
+  const r = await fetch(url, {credentials:"same-origin", headers:{Accept:"application/json;odata=nometadata"}});
+  if(!r.ok) throw Error("lista " + r.status);
+  const j = await r.json();
+  return (j.value||[]).map(x=>x.Name);
+}
+async function spLas(namn){
+  const r = await fetch(location.origin + "/_api/web/GetFileByServerRelativePath(@p)/$value?@p='" + encodeURIComponent(spFolderUrl() + "/" + namn) + "'", {credentials:"same-origin"});
+  if(!r.ok) throw Error("las " + r.status);
+  return await r.text();
+}
+async function spSkriv(namn, text){
+  const d = await spDigest();
+  const url = location.origin + "/_api/web/GetFolderByServerRelativeUrl(@f)/Files/add(overwrite=true,url=@n)?@f='" + encodeURIComponent(spFolderUrl()) + "'&@n='" + encodeURIComponent(namn) + "'";
+  const r = await fetch(url, {method:"POST", credentials:"same-origin", headers:{"Accept":"application/json;odata=nometadata","X-RequestDigest":d,"Content-Type":"application/json;odata=nometadata;charset=utf-8"}, body:text});
+  if(!r.ok) throw Error("spara " + r.status);
+}
+async function webbStart(){
+  let namn = "";
+  try{ namn = localStorage.getItem("va_reg_user") || ""; }catch(e){}
+  if(!namn) namn = getUser();
+  if(!namn){ toast("\u26a0 Skriv ditt namn f\u00f6r att skapa din datafil."); return false; }
+  webbMode = true;
+  ownEntryName = fileNameFor(namn);
+  try{ localStorage.setItem("va_reg_own", ownEntryName); localStorage.setItem("va_reg_user", namn); }catch(e){}
+  sharedDirName = "SharePoint (webb)";
+  sharedUI();
+  await webRefresh(true);
+  await webWrite(true);
+  toast("\ud83d\udd17 SharePoint-l\u00e4ge \u2013 allt synkar direkt, ingen mapp beh\u00f6vs.");
+  return true;
+}
+async function webRefresh(quiet){
+  let addedTot=0, updTot=0;
+  try{
+    const namnLista = await spFiler();
+    for(const n of namnLista){
+      if(!/^projektdata-.*\.json$/i.test(n) || n === ownEntryName) continue;
+      let src = null;
+      try{ src = JSON.parse(await spLas(n)); }catch(e){}
+      if(!src || !Array.isArray(src.projects)) continue;
+      const r = mergeIntoLocal(src);
+      addedTot += r.added; updTot += r.updated;
+    }
+    if(addedTot || updTot){
+      persist(); render(); renderStats();
+      if(currentDetail) openDetail(currentDetail);
+      if(!quiet) toast("\ud83d\udd04 H\u00e4mtat fr\u00e5n kollegor: " + addedTot + " nya, " + updTot + " uppdaterade projekt.");
+    }
+  }catch(e){ if(!quiet) toast("\u26a0 Kunde inte l\u00e4sa fr\u00e5n SharePoint: " + e.message); }
+  updateSharedStatus();
+}
+async function webWrite(force){
+  if(!ownEntryName) return;
+  try{
+    if(!force && dataUnchanged()) return;
+    const payload = JSON.stringify({projects:data.projects, tabort:data.tabort||[], aterkommande:data.aterkommande||{list:[]}, bibliotek:data.bibliotek||{list:[]}, settings:data.settings||{}, meddelanden:data.meddelanden||[], notepat:data.notepat||{text:"",updated:""}, updated:data.updated, saved:data.saved});
+    if(!force && payload === lastWritten) return;
+    sparaNotepatBas();
+    await spSkriv(ownEntryName, payload);
+    lastWritten = ownKey();
+    sharedErr = 0;
+    updateSharedStatus();
+  }catch(e){
+    sharedErr++;
+    if(sharedErr===1) toast("\u26a0 Kunde inte spara till SharePoint: " + e.message);
+  }
+}
 function sharedUI(){
   const btn = $("sharedBtn"), st = $("sharedStatus"), sb = $("syncBtn");
+  if(webbMode){ if(sb) sb.style.display=""; return; }
   if(!canFS){ btn.style.display="none"; st.style.display="none"; if(sb) sb.style.display="none"; return; }
-  btn.style.display = sharedDir? "none":"";
+  btn.style.display = (sharedDir || webbMode)? "none":"";
   if(sb) sb.style.display = sharedDir? "":"none";
   updateSharedStatus();
 }
@@ -938,6 +1024,7 @@ if(src.bibliotek && String(src.bibliotek.updated||"") > String((data.bibliotek||
   return {added, updated, localNew};
 }
 async function writeSharedNow(force){
+  if(webbMode && ownEntryName){ await webWrite(force); return; }
   if(!sharedDir || !ownEntryName) return;
   try{
     if(!force && dataUnchanged()) return;
@@ -958,23 +1045,27 @@ async function writeSharedNow(force){
 }
 function updateSharedStatus(){
   const st = $("sharedStatus");
+  if(webbMode){ st.style.display=""; st.textContent = "\ud83d\udd17 SharePoint (direkt) \u00b7 Min fil: " + (ownEntryName||"\u2013") + " \u00b7 " + data.projects.length + " projekt totalt \u00b7 synk " + new Date().toLocaleTimeString("sv-SE",{hour:"2-digit",minute:"2-digit"}); return; }
   if(!sharedDir){ st.style.display="none"; return; }
   st.style.display = "";
   st.textContent = "\ud83d\udd17 Mapp: " + (sharedDirName||"mapp") + " \u00b7 Min fil: " + ownEntryName + " \u00b7 " + data.projects.length + " projekt totalt \u00b7 synk " + new Date().toLocaleTimeString("sv-SE",{hour:"2-digit",minute:"2-digit"});
 }
 async function syncNow(){
+  if(webbMode){ if(!webbMode || !ownEntryName){ await webbStart(); return; }
+    await webRefresh(false); await webWrite(true); toast("\ud83d\udd04 Synkat mot SharePoint \u2013 statusraden uppe till h\u00f6ger visar l\u00e4get."); return; }
   if(!sharedDir){ toast("\u26a0 Anslut den gemensamma mappen f\u00f6rst (\ud83d\udcc1 Anslut gemensam mapp)."); return; }
   await refreshFromShared(false);
   await writeSharedNow(true);
   toast("\ud83d\udd04 Synkat \u2013 statusraden uppe till h\u00f6ger visar l\u00e4get.");
 }
 function scheduleShared(){
-  if(!sharedDir) return;
+  if(!webbMode && !sharedDir) return;
   clearTimeout(sharedTimer);
   sharedTimer = setTimeout(writeSharedNow, 2500);
 }
 /* Automatisk synkning: las alla datafiler i mappen och sl ihop dem */
 async function refreshFromShared(quiet){
+  if(webbMode){ await webRefresh(quiet); return; }
   if(!sharedDir || !ownEntryName) return;
   try{
     let addedTot=0, updTot=0, read=0;
@@ -1128,6 +1219,7 @@ function kopieraSokvag(){
   prompt("Markera och kopiera s\u00f6kv\u00e4gen (Ctrl+C):", path);
 }
 async function autoConnect(){
+  if(AR_WEBB){ try{ await webbStart(); }catch(e){} return; }
   if(!canFS) return;
   const dir = await idbGet("sharedDirHandle");
   const namn = await idbGet("ownEntryName");
@@ -1166,6 +1258,7 @@ async function autoConnect(){
 let aktivLista = [];
 let lastUnread = 0;
 async function skrivAktivitet(){
+  if(webbMode && ownEntryName){ try{ await spSkriv("aktiv-" + ownEntryName, JSON.stringify({namn: (getUser()||"Okänd"), sist: new Date().toISOString()})); }catch(e){} return; }
   if(!sharedDir || !ownEntryName) return;
   try{
     const fh = await sharedDir.getFileHandle("aktiv-" + ownEntryName, {create:true});
@@ -1175,6 +1268,17 @@ async function skrivAktivitet(){
   }catch(e){}
 }
 async function lasAktivitet(){
+  if(webbMode){
+    aktivLista = [];
+    try{
+      const nu = Date.now();
+      for(const n of (await spFiler())){
+        if(!/^aktiv-.*\.json$/i.test(n)) continue;
+        try{ const a = JSON.parse(await spLas(n)); const alder = nu - new Date(a.sist||0).getTime(); if(a.namn && alder < 5*60*1000) aktivLista.push({namn: a.namn, sek: Math.round(alder/1000)}); }catch(e){}
+      }
+    }catch(e){}
+    return;
+  }
   if(!sharedDir){ aktivLista = []; return; }
   const nu = Date.now(); const ut = [];
   try{
@@ -1196,7 +1300,7 @@ async function lasAktivitet(){
   }catch(e){}
 }
 setInterval(()=>{ skrivAktivitet(); lasAktivitet(); kollaNyaMeddelanden(); }, 10000);
-document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && sharedDir){ skrivAktivitet(); lasAktivitet(); } });
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && (sharedDir || webbMode)){ skrivAktivitet(); lasAktivitet(); } });
 skrivAktivitet();
 setInterval(()=>refreshFromShared(false), 20000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) refreshFromShared(false); });
@@ -3542,7 +3646,7 @@ try{
   doljEtiketter();
 }catch(e){}
 try{ load(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v28.55 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v29.0 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
