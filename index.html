@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v29.28</title>
+<title>Projektregister v29.29</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 29.28</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 29.29</b></div>
     </div>
   </div>
   <div class="actions">
@@ -332,7 +332,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 29.28 – fix: cur deklarerades före användning (ReferenceError hindrade hela mappvyn)</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 29.29 – fillistan läser ENBART filnamn – inga metadataanrop (storlek/datum) alls</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2672,11 +2672,8 @@ async function toggleFolderFiles(fid, tvinga){
         if(totalt > 2500){ return; }
         if(e.kind === "file"){
           if(/^projektdata.*\.json$/i.test(e.name)) continue;
+          /* ENBART namn las - inga metadataanrop (storlek/datum) overhuvudtaget */
           it.push({path: bas + pref + e.name, namn: pref + e.name, filnamn: e.name, storlek: null, sist: null});
-          lasta++;
-          if(lasta <= 400){
-            try{ const ff = await e.getFile(); const ix = it.length-1; it[ix].storlek = ff.size; it[ix].sist = ff.lastModified; }catch(err){}
-          }
         } else if(e.kind === "directory"){
           dirt.push({path: bas + pref + e.name, namn: pref + e.name});
         }
@@ -3911,7 +3908,7 @@ try{
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v29.28 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v29.29 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
