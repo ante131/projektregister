@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v28.32</title>
+<title>Projektregister v28.33</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -241,7 +241,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.32</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.33</b></div>
     </div>
   </div>
   <div class="actions">
@@ -330,7 +330,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.32 – minimerade fästa sidor</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.33 – projektmappar som synkas</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -1491,7 +1491,7 @@ function showList(){
   render(); renderStats();
   window.scrollTo(0,0);
 }
-function openDetail(id){
+function openDetail(id){ try{ mappAntalUppdatera(); }catch(e){}
   const p = data.projects.find(x=>x.id===id); if(!p) return;
   currentDetail = id;
   $("listView").style.display = "none";
@@ -1728,6 +1728,7 @@ function renderFiler(p){
       <div style="display:flex;gap:8px">
         <button class="btn-sm secondary" onclick="linkForm()">🔗 Ny länk (URL)</button>
         <button class="btn-sm secondary" onclick="linkInFolderForm()">📂 Länka fil i mappen</button>
+        <button class="btn-sm secondary" onclick="skapaProjektMapp()" title="Skapar en undermapp i den gemensamma mappen och länkar den till projektet – allt du och kollegorna lägger där syns på projektet">&#128193; Ny projektmapp</button>
         <button class="btn-sm secondary" onclick="linkExternalFolder()" title="Välj en mapp var som helst på datorn – t.ex. en annan SharePoint-plats som projektmapp">🌐 Länka projektmapp (annan plats)</button>
         <button class="btn-sm" onclick="m2File()">📎 Bifoga fil(er)</button>
       </div></div>
@@ -1737,7 +1738,7 @@ function renderFiler(p){
         <button class="mail-btn" style="border:none;cursor:pointer" onclick="toggleFolderFiles('${esc(f.id)}')">Visa filer</button>
         <button class="icon-btn" title="Ta bort länken (mappen påverkas ej)" onclick="delItem('filer',${i},'mapp_lanken')">🗑</button></span></div>
         <div id="fold-${esc(f.id)}" style="display:none;padding-left:26px"></div>`:
-      f.folderLink? `<div class="file-row"><span>📁 <b>${esc(f.namn)}</b> <span style="color:var(--muted);font-size:.78rem">(mapplänk – innehållet hämtas live, nya filer syns automatiskt)</span></span>
+      f.folderLink? `<div class="file-row"><span>📁 <b>${esc(f.namn)}</b> <span id="mappCnt-${esc(f.id)}" style="color:var(--muted);font-size:.78rem"></span> <span style="color:var(--muted);font-size:.78rem">(mapplänk – innehållet hämtas live, nya filer syns automatiskt)</span></span>
         <span style="display:flex;gap:6px;align-items:center">
         <button class="mail-btn" style="border:none;cursor:pointer" onclick="toggleFolderFiles('${esc(f.id)}')">Visa filer</button>
         <button class="icon-btn" title="Ta bort länken (mappen raderas ej)" onclick="delItem('filer',${i},'mapp_lanken')">🗑</button></span></div>
@@ -2063,6 +2064,22 @@ async function linkCurrentFolder(){
   autosave(); closeBrowse(); openDetail(currentDetail); renderStats(); render();
   toast("📁 Mappen \"" + namm + "\" länkad – filerna listar upp automatiskt och nya filer syns direkt.");
 }
+async function skapaProjektMapp(){
+  const p = getDetail(); if(!p) return;
+  if(!sharedDir){ toast("\u26a0 Anslut den gemensamma mappen (\ud83d\udcc1) f\u00f6rst."); return; }
+  const namm = ((p.nr? p.nr+" " : "") + (p.namn||"Projekt")).replace(/[\\/:*?"<>|]/g,"_").slice(0,80);
+  try{
+    const bas = await sharedDir.getDirectoryHandle("projektmappar", {create:true});
+    await bas.getDirectoryHandle(namm, {create:true});
+    const path = "projektmappar/" + namm;
+    const arr = p.filer || (p.filer=[]);
+    if(arr.some(f=>f.folderLink && (f.mapp||"")===path)){ toast("Mappen \u00e4r redan kopplad."); return; }
+    arr.push({id:uid(), namn:namm, mapp:path, datum:new Date().toISOString(), lankFil:true, folderLink:true});
+    markP(p);
+    autosave(); openDetail(currentDetail); renderStats(); render();
+    toast("\ud83d\udcc1 Projektmapp skapad i den gemensamma mappen: projektmappar/" + namm + " \u2013 l\u00e4gg filer d\u00e4r s\u00e5 syns de h\u00e4r.");
+  }catch(e){ toast("\u26a0 Kunde inte skapa mappen: " + (e.message||"")); }
+}
 async function linkExternalFolder(){
   if(!canFS){ toast("⚠ Din webbläsare stödjer inte mappval – använd Chrome/Edge."); return; }
   const p = getDetail(); if(!p) return;
@@ -2072,6 +2089,7 @@ async function linkExternalFolder(){
     arr.push({id:uid(), namn:dir.name, datum:new Date().toISOString(), externMapp:true});
     const ny = arr[arr.length-1];
     projMappHandles[ny.id] = dir;
+    try{ await idbSet("extMapp-"+ny.id, dir); }catch(e){}
     markP(p);
     autosave(); openDetail(currentDetail); renderStats(); render();
     toast("🌐 Projektmappen \"" + dir.name + "\" länkad till projektet – filerna hämtas live från mappen.");
@@ -2301,6 +2319,27 @@ async function openAttachedPath(path, namn){
     toast("📄 Hämtar \"" + namn + "\".");
   }catch(e){ toast("⚠ Filen hittades inte – den kanske inte synkats till din dator än."); }
 }
+async function mappAntalUppdatera(){
+  const p = getDetail(); if(!p || !sharedDir) return;
+  for(const f of (p.filer||[])){
+    if(!f.folderLink || !f.mapp) continue;
+    const span = $("mappCnt-"+f.id);
+    if(!span) continue;
+    try{
+      const dh = await resolveDir(f.mapp);
+      let n = 0;
+      async function rakna(node, djup){
+        if(djup > 3) return;
+        for await (const e of node.values()){
+          if(e.kind === "file"){ if(/^projektdata.*\.json$/i.test(e.name)) continue; n++; }
+          else if(e.kind === "directory"){ try{ await rakna(await node.getDirectoryHandle(e.name), djup+1); }catch(e){} }
+        }
+      }
+      await rakna(dh, 0);
+      span.textContent = "(" + n + " filer)";
+    }catch(e){}
+  }
+}
 async function toggleFolderFiles(fid){
   const p = getDetail(); if(!p) return;
   const f = (p.filer||[]).find(x=>x.id===fid); if(!f || (!f.folderLink && !f.externMapp)) return;
@@ -2311,9 +2350,21 @@ async function toggleFolderFiles(fid){
     let dh;
     if(f.externMapp){
       if(!projMappHandles[f.id]){
-        const dir = await window.showDirectoryPicker({mode:"readwrite"});
-        projMappHandles[f.id] = dir;
-        toast("🔌 Projektmappen återansluten: " + dir.name);
+        let sparad = null;
+        try{ sparad = await idbGet("extMapp-"+f.id); }catch(e){}
+        if(sparad){
+          try{
+            let perm = await sparad.queryPermission({mode:"readwrite"});
+            if(perm !== "granted") perm = await sparad.requestPermission({mode:"readwrite"});
+            if(perm === "granted"){ projMappHandles[f.id] = sparad; toast("🔌 Projektmappen återansluten: " + sparad.name); }
+          }catch(e){}
+        }
+        if(!projMappHandles[f.id]){
+          const dir = await window.showDirectoryPicker({mode:"readwrite"});
+          projMappHandles[f.id] = dir;
+          try{ await idbSet("extMapp-"+f.id, dir); }catch(e){}
+          toast("🔌 Projektmappen återansluten: " + dir.name);
+        }
       }
       dh = projMappHandles[f.id];
     } else {
@@ -3015,7 +3066,7 @@ try{
   doljEtiketter();
 }catch(e){}
 try{ load(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v28.32 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v28.33 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
