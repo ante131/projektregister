@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v29.3</title>
+<title>Projektregister v29.4</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -241,7 +241,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 29.3</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 29.4</b></div>
     </div>
   </div>
   <div class="actions">
@@ -330,7 +330,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 29.3 – klickbara filnamn öppnar rätt program + droppa filer på mapparna</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 29.4 – fix: filer släppta på mapp-raden hamnar nu i rätt projektmapp (rot-fel)</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2895,7 +2895,12 @@ async function hamtaDirFor(fid, sokvag){
     for(const part of String(sokvag||"").split("/").filter(Boolean)){ d = await d.getDirectoryHandle(part); }
     return d;
   }
-  return resolveDir(sokvag || "");
+  /* mapplänk: lös sökvägen relativt projektmappen (f.mapp), inte registermappens rot */
+  const sok = String(sokvag||"").replace(/^\/+/, "").replace(/\/+$/, "");
+  let full;
+  if(f.mapp && (sok === f.mapp || sok.indexOf(f.mapp + "/") === 0)){ full = sok; }
+  else { full = ((f.mapp? f.mapp + "/" : "") + sok); }
+  return resolveDir(full);
 }
 async function mappFilSlapp(ev, fid, sokvag, rad){
   ev.preventDefault();
@@ -3680,7 +3685,7 @@ try{
   doljEtiketter();
 }catch(e){}
 try{ load(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v29.3 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v29.4 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
