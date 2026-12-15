@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v29.23</title>
+<title>Projektregister v29.24</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 29.23</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 29.24</b></div>
     </div>
   </div>
   <div class="actions">
@@ -332,7 +332,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 29.23 – Viloläge: stänger av all automatisk mappsynk – synk bara vid Synka nu</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 29.24 – synk en gång per minut: max EN mappöppning/minut delas av all automatik</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -1078,7 +1078,7 @@ function scheduleShared(){
 let mappLista = { t: 0, namn: [] };
 async function lasMappLista(max){
   if(!sharedDir) return mappLista.namn;
-  if(Date.now() - mappLista.t < 25000) return mappLista.namn; /* cacha: en läsning per 25 s räcker */
+  if(Date.now() - mappLista.t < 55000) return mappLista.namn; /* cacha: en läsning per 25 s räcker */
   const ut = [];
   let n = 0;
   try{
@@ -1331,7 +1331,7 @@ async function lasAktivitet(){
     renderRail();
   }catch(e){}
 }
-setInterval(()=>{ if(vilaLage()) return; skrivAktivitet(); lasAktivitet(); kollaNyaMeddelanden(); }, 30000);
+setInterval(()=>{ if(vilaLage()) return; skrivAktivitet(); lasAktivitet(); kollaNyaMeddelanden(); }, 60000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && !vilaLage() && (sharedDir || webbMode)){ skrivAktivitet(); lasAktivitet(); } });
 /* Forhindra att webblasaren oppnar en fil som tappas utanfor en dropzon */
 document.addEventListener("dragover", e=>{ try{ if(e.dataTransfer && Array.from(e.dataTransfer.types||[]).includes("Files")) e.preventDefault(); }catch(err){} });
@@ -3906,7 +3906,7 @@ try{
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v29.23 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v29.24 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
