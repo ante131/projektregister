@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v28.41</title>
+<title>Projektregister v28.42</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -241,7 +241,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.41</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.42</b></div>
     </div>
   </div>
   <div class="actions">
@@ -330,7 +330,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.41 – direkta fillänkar i moderna SharePoint</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.42 – mappträd i Filer & länkar</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2413,19 +2413,99 @@ async function toggleFolderFiles(fid){
       for await (const e of node.values()){
         if(e.kind === "file"){
           if(/^projektdata.*\.json$/i.test(e.name)) continue;
-          it.push({path: bas + pref + e.name, namn: pref + e.name, filnamn: e.name});
+          let storlek = null, sist = null;
+          try{ const ff = await e.getFile(); storlek = ff.size; sist = ff.lastModified; }catch(err){}
+          it.push({path: bas + pref + e.name, namn: pref + e.name, filnamn: e.name, storlek, sist});
         } else if(e.kind === "directory"){
           try{ await ga(await node.getDirectoryHandle(e.name), pref + e.name + "/", djup+1); }catch(e){}
         }
       }
     }
     await ga(dh, "", 0);
-    it.sort((a,b)=>a.namn.localeCompare(b.namn,"sv"));
-    it.forEach(x=>{ if(f.externMapp) x.ext = fid; });
+    it.forEach((x,ix)=>{ x._ix = ix; if(f.externMapp) x.ext = fid; });
     folderItems[fid] = it;
-    box.innerHTML = it.length? it.map((x,ix)=>`<div class="file-row" style="margin:4px 0">${x.namn.includes("/")?"🗂":"📄"} ${esc(x.namn)} <span style="float:right;display:flex;gap:6px">${ arOfficeFil(x.namn) && !x.ext? `<button class="mail-btn" style="border:none;cursor:pointer" title="Öppna filen i Word/Excel Online" onclick="oppnaOfficeFil('${esc(fid)}',${ix},true)">✎️ Öppna i Word</button>`:"" }<button class="mail-btn" style="border:none;cursor:pointer" onclick="openFolderItemVisa('${esc(fid)}',${ix})">Öppna</button><button class="mail-btn" style="border:none;cursor:pointer" onclick="openFolderItem('${esc(fid)}',${ix})">Hämta</button></span></div>`).join("")
-      : '<div style="color:var(--muted);font-size:.85rem;margin:4px 0">Inga filer i mappen ännu.</div>';
-    box.innerHTML += `<div style="color:var(--muted);font-size:.75rem;margin:4px 0 0">Listan läses live från mappen – tryck "Visa filer" igen efter nya filer lagts till.</div>`;
+    /* --- tradvisning med filtrering, sortering och undermappar --- */
+    let nodNr = 0;
+    function byggTrad(listan){
+      const rot = {namn:"", mappar:{}, filer:[]};
+      listan.forEach(x=>{
+        const delar = String(x.path||x.namn).split("/");
+        let nod = rot;
+        for(let i=0;i<delar.length-1;i++){
+          const n = delar[i];
+          if(!nod.mappar[n]) nod.mappar[n] = {namn:n, mappar:{}, filer:[]};
+          nod = nod.mappar[n];
+        }
+        nod.filer.push(x);
+      });
+      return rot;
+    }
+    function rakta(nod){
+      let n = nod.filer.length;
+      Object.values(nod.mappar).forEach(m=>{ n += rakta(m); });
+      return n;
+    }
+    function filIkon(namn){
+      if(/\.(pdf)$/i.test(namn||"")) return "\ud83d\udcd5";
+      if(arOfficeFil(namn)) return "\u270e\ufe0f";
+      if(/\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(namn||"")) return "\ud83d\udcbc";
+      if(/\.(txt|csv|md)$/i.test(namn||"")) return "\ud83d\udcc3";
+      if(/\.(zip|rar|7z)$/i.test(namn||"")) return "\ud83d\udce6";
+      return "\ud83d\udcc4";
+    }
+    function storlekTxt(x){
+      if(x.storlek == null) return "";
+      if(x.storlek >= 1048576) return (x.storlek/1048576).toFixed(1) + " MB";
+      if(x.storlek > 0) return Math.max(1, Math.round(x.storlek/1024)) + " kB";
+      return "0 kB";
+    }
+    function sortVal(){
+      try{ return ($("mappSort-"+fid)||{}).value || "namn"; }catch(e){ return "namn"; }
+    }
+    function sokVal(){
+      try{ return (($("mappSok-"+fid)||{}).value||"").trim().toLowerCase(); }catch(e){ return ""; }
+    }
+    function filRad(x){
+      const meta = [storlekTxt(x), x.sist? new Date(x.sist).toLocaleDateString("sv-SE") : ""].filter(Boolean).join(" \u00b7 ");
+      return `<div class="file-row" style="margin:3px 0;display:flex;justify-content:space-between;gap:8px;align-items:center">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x.filnamn)}">${filIkon(x.filnamn)} ${esc(x.filnamn)} <span style="color:var(--muted);font-size:.74rem">${meta}</span></span>
+        <span style="display:flex;gap:6px;flex-shrink:0">
+        ${ arOfficeFil(x.filnamn) && !x.ext? `<button class="mail-btn" style="border:none;cursor:pointer" title="\u00d6ppna i Word/Excel Online" onclick="oppnaOfficeFil('${esc(fid)}',${x._ix},true)">\u270e\ufe0f Word</button>`:"" }
+        <button class="mail-btn" style="border:none;cursor:pointer" onclick="openFolderItemVisa('${esc(fid)}',${x._ix})">\u00d6ppna</button>
+        <button class="mail-btn" style="border:none;cursor:pointer" onclick="openFolderItem('${esc(fid)}',${x._ix})">H\u00e4mta</button></span></div>`;
+    }
+    function renderNod(nod, djup){
+      let html = "";
+      Object.values(nod.mappar).sort((a,b)=>a.namn.localeCompare(b.namn,"sv")).forEach(m=>{
+        nodNr++;
+        const idn = "mappnod-" + fid + "-" + nodNr;
+        html += `<div><div class="file-row" style="margin:3px 0;cursor:pointer" onclick="mappNodVaxla('${idn}',this)" title="\u00d6ppna/st\u00e4ng undermappen"><span style="padding-left:${djup*14}px"><span class="mapp-pil">\u25be</span> \ud83d\udcc1 <b>${esc(m.namn)}</b> <span style="color:var(--muted);font-size:.74rem">(${rakta(m)})</span></span></div><div id="${idn}" style="padding-left:${(djup+1)*14}px">${renderNod(m, djup+1)}</div></div>`;
+      });
+      const sorter = sortVal();
+      const filer = nod.filer.slice().sort((a,b)=>{
+        if(sorter === "datum") return (b.sist||0)-(a.sist||0);
+        if(sorter === "storlek") return (b.storlek||0)-(a.storlek||0);
+        return String(a.filnamn||"").localeCompare(String(b.filnamn||""), "sv");
+      });
+      html += filer.map(filRad).join("");
+      return html;
+    }
+    function ritaTrad(){
+      const q = sokVal();
+      const listan = q? it.filter(x=>String(x.filnamn||"").toLowerCase().includes(q)) : it;
+      $("mapplist-"+fid).innerHTML = renderNod(byggTrad(listan), 0);
+    }
+    box.innerHTML = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <input id="mappSok-${esc(fid)}" oninput="mappTradRita('${esc(fid)}')" placeholder="Filtrera filer i mappen\u2026" style="flex:1;min-width:120px;padding:5px 9px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:.8rem">
+      <select id="mappSort-${esc(fid)}" onchange="mappTradRita('${esc(fid)}')" style="padding:5px 7px;border:1px solid var(--border);border-radius:8px;font-size:.8rem">
+        <option value="namn">A\u2013\u00d6</option><option value="datum">Senast \u00e4ndrad</option><option value="storlek">Storlek</option>
+      </select>
+      ${!f.externMapp? `<button class="btn-sm secondary" onclick="nyUndermapp('${esc(fid)}')" title="Skapa en ny undermapp i projektmappen">\ud83d\udcc1+ Ny undermapp</button>` : ""}
+      <button class="btn-sm secondary" onclick="toggleFolderFiles('${esc(fid)}')" title="L\u00e4s om listan fr\u00e5n mappen">\u21bb Uppdatera</button>
+    </div>
+    <div id="mapplist-${esc(fid)}"></div>
+    <div style="color:var(--muted);font-size:.75rem;margin:6px 0 0">${it.length} filer \u00b7 listan l\u00e4ses live fr\u00e5n mappen \u2013 tryck \u21bb efter \u00e4ndringar i Utforskaren.</div>`;
+    ritaTrad();
     box.style.display = "block"; box.dataset.open = "1";
   }catch(e){ toast("⚠ Mappen kunde inte läsas – den kanske inte synkats till din dator än."); }
 }
@@ -2474,6 +2554,70 @@ function oppnaOfficeFil(fid, ix, webb){
   const url = spFilUrl(x.path);
   window.open(url + (url.includes("?")? "&":"?") + "web=1", "_blank");
   toast("\ud83d\udcc4 \u00d6ppnar filen i Word/Excel Online \u2013 logga in med ditt kommun-konto vid behov.");
+}
+function mappNodVaxla(idn, rad){
+  const el = $(idn);
+  if(!el) return;
+  const dolm = el.style.display !== "none";
+  el.style.display = dolm? "none":"";
+  const pil = rad.querySelector(".mapp-pil");
+  if(pil) pil.textContent = dolm? "\u25b8" : "\u25be";
+}
+function mappTradRita(fid){
+  /* rita om tradet for en oppnad mapplank: anvander folderItems */
+  const box = $("fold-"+fid);
+  if(box && box.dataset.open === "1"){
+    const listan = folderItems[fid] || [];
+    const q = ((($("mappSok-"+fid)||{}).value)||"").trim().toLowerCase();
+    const filtrerad = q? listan.filter(x=>String(x.filnamn||"").toLowerCase().includes(q)) : listan;
+    let nodNr = 0;
+    function byggTrad2(listan2){
+      const rot = {namn:"", mappar:{}, filer:[]};
+      listan2.forEach(x=>{
+        const delar = String(x.path||x.namn).split("/");
+        let nod = rot;
+        for(let i=0;i<delar.length-1;i++){
+          const n = delar[i];
+          if(!nod.mappar[n]) nod.mappar[n] = {namn:n, mappar:{}, filer:[]};
+          nod = nod.mappar[n];
+        }
+        nod.filer.push(x);
+      });
+      return rot;
+    }
+    const f = (getDetail().filer||[]).find(x=>x.id===fid) || {};
+    function filRad2(x){
+      const meta = x.sist? new Date(x.sist).toLocaleDateString("sv-SE") : "";
+      return `<div class="file-row" style="margin:3px 0;display:flex;justify-content:space-between;gap:8px;align-items:center"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.filnamn)} <span style="color:var(--muted);font-size:.74rem">${meta}</span></span><span style="display:flex;gap:6px;flex-shrink:0"><button class="mail-btn" style="border:none;cursor:pointer" onclick="openFolderItemVisa('${esc(fid)}',${x._ix})">\u00d6ppna</button><button class="mail-btn" style="border:none;cursor:pointer" onclick="openFolderItem('${esc(fid)}',${x._ix})">H\u00e4mta</button></span></div>`;
+    }
+    const target = $("mapplist-"+fid);
+    if(target) target.innerHTML = (function renderNod2(nod){
+      let html = "";
+      Object.values(nod.mappar).sort((a,b)=>a.namn.localeCompare(b.namn,"sv")).forEach(m=>{
+        nodNr++;
+        html += `<div class="file-row" style="margin:3px 0;cursor:pointer;color:var(--muted)"><span>\ud83d\udcc1 ${esc(m.namn)} (filtrerad vy)</span></div>`;
+      });
+      const sorter = (($("mappSort-"+fid)||{}).value)||"namn";
+      const filer = nod.filer.slice().sort((a,b)=>{
+        if(sorter === "datum") return (b.sist||0)-(a.sist||0);
+        if(sorter === "storlek") return (b.storlek||0)-(a.storlek||0);
+        return String(a.filnamn||"").localeCompare(String(b.filnamn||""), "sv");
+      });
+      return html + filer.map(filRad2).join("");
+    })(byggTrad2(filtrerad));
+  }
+}
+async function nyUndermapp(fid){
+  const p = getDetail(); if(!p) return;
+  const f = (p.filer||[]).find(x=>x.id===fid);
+  if(!f || !f.mapp){ toast("\u26a0 Hittar inte mappl\u00e4nken."); return; }
+  const namm = prompt("Namn p\u00e5 nya undermappen:");
+  if(!namm || !namm.trim()) return;
+  try{
+    const dh = await resolveDir(f.mapp);
+    await dh.getDirectoryHandle(namm.trim().replace(/[\\/:*?"<>|]/g,"_"), {create:true});
+    toast("\ud83d\udcc1 Undermappen skapad \u2013 tryck \u21bb f\u00f6r att se den.");
+  }catch(e){ toast("\u26a0 Kunde inte skapa undermappen: " + (e.message||"")); }
 }
 async function openFolderItemVisa(fid, ix){
   const it = folderItems[fid];
@@ -3167,7 +3311,7 @@ try{
   doljEtiketter();
 }catch(e){}
 try{ load(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v28.41 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v28.42 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
