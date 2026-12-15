@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v29.18</title>
+<title>Projektregister v29.19</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 29.18</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 29.19</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 29.18 – fix: det går inte längre att koppla registermappens rot som projektmapp</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 29.19 – robust mappkoppling: mappen söks upp via namnet i registermappen – fungerar även om sökvägsjämförelsen fallerar</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2051,32 +2051,53 @@ async function mappVald(){
   const p = getDetail(); if(!p){ closeMappVal(); return; }
   const c = mappValCur.replace(/[\\]+$/, "");
   const namnet = c.split("\\").pop() || c;
-  /* Försök skapa en LIVE-mapplänk (samma struktur som Ny projektmapp) om mappen ligger i registermappen */
+  closeMappVal();
+  if(AR_WEBB){
+    toast("\u26a0 Du k\u00f6r appen via SharePoint-l\u00e4nken \u2013 d\u00e4r g\u00e5r det inte att koppla lokala mappar \u00e4n. Starta appen via skrivbordsgenv\u00e4gen f\u00f6r filhantering.");
+    return;
+  }
   const bas = appBaseDir();
+  if(bas && c.toLowerCase() === bas.toLowerCase()){
+    toast("\u26a0 Det \u00e4r registermappen sj\u00e4lv du markerat \u2013 v\u00e4lj en undermapp (t.ex. \u00d6stra Esplanaden) i st\u00e4llet.");
+    return;
+  }
   let rel = "";
   if(bas && (c + "\\").toLowerCase().indexOf((bas + "\\").toLowerCase()) === 0){
     rel = c.slice(bas.length).replace(/^[\\/]+/, "").replace(/\\/g, "/");
   }
-  if(rel !== undefined && rel !== null && String(rel).trim() !== "" && sharedDir){
+  /* robust reserv: leta upp mappen via NAMNET i den anslutna registermappen (rot + projektmappar) */
+  if((!rel || !rel.trim()) && sharedDir && namnet){
+    try{
+      for(const pre of ["", "projektmappar/"]){
+        const d = await resolveDir(pre);
+        let hittad = "";
+        for await (const en of d.values()){
+          if(en.kind === "directory" && en.name && en.name.toLowerCase() === namnet.toLowerCase()){ hittad = (pre? pre : "") + en.name; break; }
+        }
+        if(hittad){ rel = hittad; break; }
+      }
+    }catch(e){}
+  }
+  if(rel && rel.trim() && sharedDir){
     const arr = p.filer || (p.filer=[]);
     if(arr.some(f=>f.folderLink && (f.mapp||"")===rel)){
-      toast("⚠ Mappen är redan kopplad till projektet.");
-      closeMappVal(); return;
+      toast("\u26a0 Mappen \u00e4r redan kopplad till projektet.");
+      return;
     }
     arr.push({id:uid(), namn:namnet, mapp:rel, datum:new Date().toISOString(), lankFil:true, folderLink:true});
-    markP(p); saveAll(); closeMappVal(); openDetail(currentDetail);
-    toast("📁 Projektmappen «" + namnet + "» är nu kopplad med LIVE-fillista – filer, undermappar, dra-och-släpp och sökning fungerar som för Ny projektmapp.");
+    markP(p); saveAll(); openDetail(currentDetail);
+    toast("\ud83d\udcc1 Projektmappen \u00ab" + namnet + "\u00bb \u00e4r nu kopplad med LIVE-fillista: " + rel);
     return;
   }
-  if(String(rel).trim() === ""){
-    toast("\u26a0 Det \u00e4r registermappen sj\u00e4lv du markerat \u2013 v\u00e4lj en undermapp (t.ex. \u00d6stra Esplanaden) i st\u00e4llet.");
-    closeMappVal(); return;
+  if(!sharedDir){
+    toast("\u26a0 Anslut den gemensamma mappen (\ud83d\udcc1) f\u00f6rst, sedan kopplas projektmappen automatiskt.");
+    return;
   }
-  /* Reserv: mappen ligger utanför registermappen – spara som sökvägstext */
+  /* reserv: utanfor registermappen – spara som s\u00f6kv\u00e4gstext */
   p.mappSokvagAbs = c;
   p.mappNamn = namnet;
-  markP(p); saveAll(); closeMappVal(); openDetail(currentDetail);
-  toast("📂 Mappen är utanför registermappen – kopplad som sökväg. Flytta den under registermappen (t.ex. i projektmapparna) för live-fillista.");
+  markP(p); saveAll(); openDetail(currentDetail);
+  toast("\ud83d\udcc2 Mappen hittades inte i registermappen \u2013 kopplad som s\u00f6kv\u00e4g. Kontrollera att den ligger i 06. VA-PROJEKT.");
 }
 function taBortProjektMapp(){
   const p = getDetail(); if(!p) return;
@@ -3841,7 +3862,7 @@ try{
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v29.18 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v29.19 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
