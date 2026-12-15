@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v29.30</title>
+<title>Projektregister v30.0</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 29.30</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 30.0</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 29.30 – Viloläget borttaget (frysningarna är fixade) – automatisk synk var minut</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 30.0 – Filhantering via SharePoint i webbläget (REST) – inga lokala OneDrive-läsningar</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -586,6 +586,58 @@ async function spSkriv(namn, text){
   const url = location.origin + "/_api/web/GetFolderByServerRelativeUrl(@f)/Files/add(overwrite=true,url=@n)?@f='" + encodeURIComponent(spFolderUrl()) + "'&@n='" + encodeURIComponent(namn) + "'";
   const r = await fetch(url, {method:"POST", credentials:"same-origin", headers:{"Accept":"application/json;odata=nometadata","X-RequestDigest":d,"Content-Type":"application/json;odata=nometadata;charset=utf-8"}, body:text});
   if(!r.ok) throw Error("spara " + r.status);
+}
+/* --- v30.0: FILHANTERING via SharePoint REST i webbl\u00e4get --- */
+/* Alla mapp- och fil\u00e5tg\u00e4rder i webbl\u00e4get g\u00e5r via SharePoint-webb-API:t:
+   noll lokala OneDrive-l\u00e4sningar = frysproblemet eliminerat helt. */
+function spMalSokvag(f, sokvag){
+  const t = String(sokvag||"").replace(/^\/+/, "").replace(/\/+$/, "");
+  if(!f || !f.mapp) return t;
+  if(t === f.mapp || t.indexOf(f.mapp + "/") === 0) return t;
+  return f.mapp + (t? "/" + t : "");
+}
+function spRel(path){
+  const delar = String(path||"").split("/").filter(Boolean);
+  const bas = spFolderUrl();
+  return bas + (delar.length? "/" + delar.join("/") : "");
+}
+async function spJson(url){
+  const r = await fetch(url, {credentials:"same-origin", headers:{Accept:"application/json;odata=nometadata"}});
+  if(!r.ok) throw Error("SharePoint svarade " + r.status);
+  return await r.json();
+}
+/* listar EN niv\u00e5: undermappar + filer (med storlek och datum \u2013 gratis via REST) */
+async function spMappLista(sokvag){
+  const f = encodeURIComponent(spRel(sokvag));
+  const bm = await spJson(location.origin + "/_api/web/GetFolderByServerRelativeUrl(@f)/Folders?@f='" + f + "'&$select=Name");
+  const bf = await spJson(location.origin + "/_api/web/GetFolderByServerRelativeUrl(@f)/Files?@f='" + f + "'&$select=Name,Length,TimeLastModified");
+  return {
+    mappar: (bm.value||[]).map(x=>x.Name).filter(Boolean),
+    filer: (bf.value||[]).map(x=>({namn:x.Name, storlek:(x.Length!=null? x.Length:null), sist:(x.TimeLastModified||null)}))
+  };
+}
+async function spFilBlob(path){
+  const r = await fetch(location.origin + "/_api/web/GetFileByServerRelativePath(@p)/$value?@p='" + encodeURIComponent(spRel(path)) + "'", {credentials:"same-origin"});
+  if(!r.ok) throw Error("filen kunde inte h\u00e4mtas (" + r.status + ")");
+  return await r.blob();
+}
+async function spUploadFil(sokvag, fil, namn){
+  const d = await spDigest();
+  const url = location.origin + "/_api/web/GetFolderByServerRelativeUrl(@f)/Files/add(overwrite=true,url=@n)?@f='" + encodeURIComponent(spRel(sokvag)) + "'&@n='" + encodeURIComponent(namn) + "'";
+  const r = await fetch(url, {method:"POST", credentials:"same-origin", headers:{"Accept":"application/json;odata=nometadata","X-RequestDigest":d,"Content-Type":"application/octet-stream"}, body: await fil.arrayBuffer()});
+  if(!r.ok) throw Error("uppladdningen misslyckades (" + r.status + ")");
+}
+async function spNyMapp(sokvag, namn){
+  const d = await spDigest();
+  const url = location.origin + "/_api/web/GetFolderByServerRelativeUrl(@f)/Folders/add(url=@n)?@f='" + encodeURIComponent(spRel(sokvag)) + "'&@n='" + encodeURIComponent(namn) + "'";
+  const r = await fetch(url, {method:"POST", credentials:"same-origin", headers:{"Accept":"application/json;odata=nometadata","X-RequestDigest":d}});
+  if(!r.ok) throw Error("mappen kunde inte skapas (" + r.status + ")");
+}
+async function spFlyttaFil(fran, till){
+  const d = await spDigest();
+  const url = location.origin + "/_api/web/GetFileByServerRelativePath(@p)/MoveTo(newurl=@n,flags=1)?@p='" + encodeURIComponent(spRel(fran)) + "'&@n='" + encodeURIComponent(spRel(till)) + "'";
+  const r = await fetch(url, {method:"POST", credentials:"same-origin", headers:{"Accept":"application/json;odata=nometadata","X-RequestDigest":d}});
+  if(!r.ok) throw Error("flytten misslyckades (" + r.status + ")");
 }
 async function webbStart(){
   let namn = "";
@@ -1995,8 +2047,40 @@ function urlToWinPath(u){
     return p.replace(/[\\]+$/, "") || nu.pathname;
   }catch(e){ return ""; }
 }
+async function mappValdWebb(){
+  /* v30.0: i SharePoint-läget kopplas projektmappen via SharePoint REST – namnet räcker */
+  const p = getDetail(); if(!p) return;
+  const namnSok = prompt("Namnet på projektmappen (mappen måste ligga i registermappen eller i undermappen \"projektmappar\"):", "");
+  if(!namnSok || !namnSok.trim()) return;
+  const namnTrim = namnSok.trim();
+  try{
+    const kandidater = [];
+    for(const pre of ["", "projektmappar/"]){
+      try{
+        const res = await spMappLista(pre);
+        res.mappar.forEach(m=>{ if(m.toLowerCase() === namnTrim.toLowerCase()) kandidater.push(pre + m); });
+      }catch(e){}
+    }
+    if(!kandidater.length){ toast("\u26a0 Hittar ingen mapp med namnet ”" + namnTrim + "” i registermappen på SharePoint."); return; }
+    let rel = kandidater[0];
+    if(kandidater.length > 1){
+      let lista = "";
+      for(let ix=0; ix<kandidater.length; ix++) lista += "\n" + (ix+1) + ") " + kandidater[ix];
+      const val = prompt("Hittade " + kandidater.length + " mappar med namnet ”" + namnTrim + "”. Vilken vill du koppla?\n" + lista + "\n\nSkriv siffran:", "1");
+      const n = parseInt(val, 10);
+      if(!n || n < 1 || n > kandidater.length){ toast("\u26a0 Ingen mapp valdes – kopplingen avbröts."); return; }
+      rel = kandidater[n-1];
+    }
+    const arr = p.filer || (p.filer=[]);
+    if(arr.some(f=>f.folderLink && (f.mapp||"")===rel)){ toast("\u26a0 Mappen är redan kopplad till projektet."); return; }
+    arr.push({id:uid(), namn:rel.split("/").pop(), mapp:rel, datum:new Date().toISOString(), lankFil:true, folderLink:true});
+    markP(p); saveAll(); openDetail(currentDetail);
+    toast("\ud83d\udcc1 Projektmappen «" + rel.split("/").pop() + "» kopplad via SharePoint: " + rel);
+  }catch(e){ toast("\u26a0 SharePoint kunde inte läsas: " + (e.message||"")); }
+}
 function mappValStart(){
   const p = getDetail(); if(!p) return;
+  if(webbMode){ mappValdWebb(); return; }
   mappValCur = appBaseDir() || "C:\\";
   $("mappBg").classList.add("open");
   mappRender();
@@ -2624,9 +2708,24 @@ async function toggleFolderFiles(fid, tvinga){
   const f = (p.filer||[]).find(x=>x.id===fid); if(!f || (!f.folderLink && !f.externMapp)) return;
   const box = $("fold-"+fid); if(!box) return;
   if(box.dataset.open === "1" && tvinga !== true){ box.style.display = "none"; box.dataset.open = ""; return; }
-  if(!f.externMapp && !sharedDir){ toast("⚠ Anslut den gemensamma mappen (📁) först."); return; }
+  if(webbMode && f.externMapp){ toast("\u26a0 Externa mapp-l\u00e4nkar fungerar bara i skrivbordsl\u00e4get – i SharePoint-l\u00e4get anv\u00e4nds \ud83d\udcc2 Koppla projektmapp."); return; }
+  if(!f.externMapp && !sharedDir && !webbMode){ toast("\u26a0 Anslut den gemensamma mappen (\ud83d\udcc1) f\u00f6rst."); return; }
   const cur = (mappCur[fid]||"").replace(/^\/+/, "").replace(/\/+$/, "");
   try{
+    const it = [];
+    const dirt = [];
+    let lasta = 0, totalt = 0;
+    const bas = f.externMapp? (cur? cur + "/" : "") : (f.mapp? (f.mapp + "/" + (cur? cur + "/" : "")) : (cur? cur + "/" : ""));
+    if(webbMode){
+      /* v30.0: inneh\u00e5llet h\u00e4mtas via SharePoint REST \u2013 EN niv\u00e5, noll lokala OneDrive-l\u00e4sningar (frysfixen) */
+      const res = await spMappLista(cur? ((f.mapp? f.mapp + "/" : "") + cur) : f.mapp);
+      res.mappar.forEach(n=>{ if(n !== "Forms") dirt.push({path: bas + n, namn: n}); });
+      res.filer.forEach(x=>{
+        if(/^projektdata.*\.json$/i.test(x.namn)) return;
+        it.push({path: bas + x.namn, namn: x.namn, filnamn: x.namn, storlek: x.storlek, sist: x.sist});
+      });
+      lasta = it.length + dirt.length;
+    } else {
     let dh;
     if(f.externMapp){
       if(!projMappHandles[f.id]){
@@ -2651,10 +2750,6 @@ async function toggleFolderFiles(fid, tvinga){
     } else {
       dh = await resolveDir(cur? (f.mapp + "/" + cur) : f.mapp);
     }
-    const bas = f.externMapp? (cur? cur + "/" : "") : (f.mapp? (f.mapp + "/" + (cur? cur + "/" : "")) : (cur? cur + "/" : ""));
-    const it = [];
-    const dirt = [];
-    let lasta = 0, totalt = 0;
     /* Bara AKUELL NIVA las (ingen rekursion) - ett klick pa "Visa filer" oppnar bara en mapp, inte hela tradet */
     async function ga(node, pref){
       for await (const e of node.values()){
@@ -2670,6 +2765,7 @@ async function toggleFolderFiles(fid, tvinga){
       }
     }
     await ga(dh, "");
+    }
     if(totalt > 2500) toast("\u26a0 Mappen \u00e4r mycket stor \u2013 listan \u00e4r begr\u00e4nsad till de f\u00f6rsta posterna.");
     it.forEach((x,ix)=>{ x._ix = ix; if(f.externMapp) x.ext = fid; });
     folderItems[fid] = it;
@@ -2854,6 +2950,12 @@ function angeSpBas(){
 }
 function oppnaOfficeFil(fid, ix, webb){
   const it = folderItems[fid]; const x = it && it[ix]; if(!x) return;
+  if(webbMode){
+    /* v30.0: filen ligger redan i SharePoint \u2013 \u00f6ppna direkt i Office Online */
+    window.open(location.origin + spRel(x.path) + "?web=1", "_blank");
+    toast("\ud83d\udcc4 \u00d6ppnar filen i " + filTypNamn(x.filnamn) + " Online.");
+    return;
+  }
   if(!/^https:\/\//i.test(spBasUrl())){ angeSpBas(); return; }
   const url = spFilUrl(x.path);
   window.open(url + (url.includes("?")? "&":"?") + "web=1", "_blank");
@@ -2991,9 +3093,14 @@ async function nyUndermapp(fid){
   if(!namm || !namm.trim()) return;
   try{
     const curNiva = (mappCur[fid]||"").replace(/^\/+/, "").replace(/\/+$/, "");
+    if(webbMode){
+      /* v30.0: mappen skapas via SharePoint REST */
+      await spNyMapp(curNiva? (f.mapp + "/" + curNiva) : f.mapp, nyMapp);
+    } else {
     const dh = await resolveDir(curNiva? (f.mapp + "/" + curNiva) : f.mapp);
     const nyMapp = namm.trim().replace(/[\\/:*?"<>|]/g,"_");
     await dh.getDirectoryHandle(nyMapp, {create:true});
+    }
     /* rensa gamla papperskorgs-markeringar (tombstones) for denna sokvag - en nyskapad mapp ska alltid synas */
     const sokvag = ((f.mapp? f.mapp + "/" : "") + (curNiva? curNiva + "/" : "") + nyMapp).replace(/\/+$/, "");
     let rensat = false;
@@ -3012,7 +3119,7 @@ const mappVisaDolda = {};
 const mappCur = {};
 function mappGaa(fid, sokvagRel){
   mappCur[fid] = sokvagRel || "";
-  if(!webbMode){ try{ toggleFolderFiles(fid, true); return; }catch(e){ toast("\u26a0 Kunde inte l\u00e4sa mappen: " + (e.message || e)); } }
+  try{ toggleFolderFiles(fid, true); return; }catch(e){ toast("\u26a0 Kunde inte l\u00e4sa mappen: " + (e.message || e)); }
   mappTradRita(fid);
 }
 function mappDoldaSet(fid){
@@ -3108,12 +3215,25 @@ async function mappFilSlapp(ev, fid, sokvag, rad){
   const p = getDetail(); if(!p) return;
   const f = (p.filer||[]).find(x=>x.id===fid);
   if(!f || (!f.folderLink && !f.externMapp)) return;
-  if(!f.externMapp && !sharedDir){ toast("\u26a0 Anslut den gemensamma mappen (\ud83d\udcc1) f\u00f6rst."); return; }
+  if(!f.externMapp && !sharedDir && !webbMode){ toast("\u26a0 Anslut den gemensamma mappen (\ud83d\udcc1) f\u00f6rst."); return; }
   /* filer fran skrivbordet/Utforskaren -> kopiera in i mappen */
   const files = Array.from(((ev.dataTransfer)||{}).files||[]);
   if(files && files.length){
     const forStora = files.filter(x=>x.size > MAX_FIL_MAPP);
     if(forStora.length){ toast("\u26a0 " + forStora.length + " fil(er) \u00e4r \u00f6ver " + Math.round(MAX_FIL_MAPP/(1024*1024)) + " MB."); return; }
+    if(webbMode){
+      /* v30.0: uppladdning direkt till SharePoint via REST */
+      try{
+        let n = 0;
+        for(const fil of files){
+          await spUploadFil(spMalSokvag(f, sokvag), fil, Date.now() + "-" + n + "-" + fil.name.replace(/[\\/:*?"<>|]/g,"_"));
+          n++;
+        }
+        toast("\ud83d\udce6 " + n + " fil(er) sparade i " + (sokvag? "\u201d" + String(sokvag).split("/").pop() + "\u201d" : "mappens rot") + ".");
+        await toggleFolderFiles(fid, true);
+      }catch(e){ toast("\u26a0 Kunde inte ladda upp filerna till SharePoint: " + (e.message||"")); }
+      return;
+    }
     try{
       const mal = await hamtaDirFor(fid, sokvag);
       if(!mal){ toast("\u26a0 Mappen kunde inte \u00f6ppnas."); return; }
@@ -3147,6 +3267,20 @@ async function mappFlyttaFil(fid, ix, sokvag){
   const filnamn = delar[delar.length-1];
   const kallaDir = delar.slice(0,-1).join("/");
   if(kallaDir === String(sokvag||"")){ toast("\u26a0 Filen ligger redan i den mappen."); return; }
+  if(webbMode){
+    /* v30.0: flytt via SharePoint REST (MoveTo) */
+    try{
+      const f = ((getDetail().filer)||[]).find(y=>y.id===fid) || {};
+      const mal = spMalSokvag(f, String(sokvag||""));
+      let malNamn = filnamn;
+      const res = await spMappLista(mal);
+      if(res.filer.some(y=>String(y.namn).toLowerCase() === filnamn.toLowerCase())) malNamn = Date.now() + "-" + filnamn;
+      await spFlyttaFil(x.path, mal + "/" + malNamn);
+      toast("\ud83d\udcc2 Filen flyttad till " + (sokvag? String(sokvag).split("/").pop() : "mappens rot") + ".");
+      await toggleFolderFiles(fid, true);
+    }catch(e){ toast("\u26a0 Kunde inte flytta filen: " + (e.message||"")); }
+    return;
+  }
   try{
     const kalla = await hamtaDirFor(fid, kallaDir);
     const mal = await hamtaDirFor(fid, sokvag);
@@ -3196,6 +3330,16 @@ async function openFolderItemVisa(fid, ix){
   const it = folderItems[fid];
   if(!it || !it[ix]) return;
   const x = it[ix];
+  if(webbMode){
+    try{
+      const blob = await spFilBlob(x.path);
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+      toast("\ud83d\udcc4 \u00d6ppnar \u201d" + (x.filnamn || x.namn) + "\u201d.");
+      setTimeout(()=>URL.revokeObjectURL(url), 120000);
+    }catch(e){ toast("\u26a0 Filen kunde inte h\u00e4mtas fr\u00e5n SharePoint: " + (e.message||"")); }
+    return;
+  }
   try{
     let file = null;
     if(x.ext){
@@ -3224,6 +3368,18 @@ async function openFolderItem(fid, ix){
   const it = folderItems[fid];
   if(!it || !it[ix]) return;
   const x = it[ix];
+  if(webbMode){
+    try{
+      const blob = await spFilBlob(x.path);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = x.filnamn || x.namn;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href), 8000);
+      toast("\ud83d\udcc4 H\u00e4mtar \u201d" + (x.filnamn || x.namn) + "\u201d.");
+    }catch(e){ toast("\u26a0 Filen kunde inte h\u00e4mtas fr\u00e5n SharePoint: " + (e.message||"")); }
+    return;
+  }
   if(x.ext){
     try{
       const dh0 = projMappHandles[x.ext];
@@ -3898,7 +4054,7 @@ try{
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v29.30 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v30.0 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
