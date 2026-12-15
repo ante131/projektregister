@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v28.40</title>
+<title>Projektregister v28.41</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -241,7 +241,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.40</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 28.41</b></div>
     </div>
   </div>
   <div class="actions">
@@ -330,7 +330,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.40 – Word Online-direkt</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 28.41 – direkta fillänkar i moderna SharePoint</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2439,7 +2439,19 @@ async function downloadFromDir(dh, namn, visaNamn){
   setTimeout(()=>URL.revokeObjectURL(a.href), 8000);
 }
 function spBasUrl(){ try{ return (localStorage.getItem("spBaseUrl")||((data.settings||{}).spBaseUrl)||"").replace(/\/+$/,""); }catch(e){ return ""; } }
-function spFilUrl(path){ return spBasUrl() + "/" + String(path||"").split("/").filter(Boolean).map(x=>encodeURIComponent(x)).join("/"); }
+function spFilUrl(path){
+  const bas = spBasUrl();
+  const rel = String(path||"").split("/").filter(Boolean).map(x=>encodeURIComponent(x)).join("/");
+  /* modernt SharePoint-format: .../Forms/AllItems.aspx?id=%2Fsites%2F...%2FProjektdata&viewid=... */
+  const m = bas.match(/^(https?:\/\/[^\/]+).*[?&]id=([^&#]+)/);
+  if(m){
+    let mapp = decodeURIComponent(m[2]);
+    mapp = mapp.replace(/\/+$/,"");
+    return m[1] + mapp + "/" + rel;
+  }
+  /* klassisk direktlank: .../Delade dokument/06. VA-PROJEKT/Projektdata */
+  return bas + "/" + rel;
+}
 function arOfficeFil(namn){ return /\.(docx?|xlsx?|pptx?)$/i.test(namn||""); }
 function angeSpBas(){
   m2({title:"\ud83d\udd17 SharePoint-l\u00e4nk till den gemensamma mappen", key:"_ingen", i:null,
@@ -2460,7 +2472,7 @@ function oppnaOfficeFil(fid, ix, webb){
   const it = folderItems[fid]; const x = it && it[ix]; if(!x) return;
   if(!/^https:\/\//i.test(spBasUrl())){ angeSpBas(); return; }
   const url = spFilUrl(x.path);
-  window.open(url + "?web=1", "_blank");
+  window.open(url + (url.includes("?")? "&":"?") + "web=1", "_blank");
   toast("\ud83d\udcc4 \u00d6ppnar filen i Word/Excel Online \u2013 logga in med ditt kommun-konto vid behov.");
 }
 async function openFolderItemVisa(fid, ix){
@@ -3155,7 +3167,7 @@ try{
   doljEtiketter();
 }catch(e){}
 try{ load(); updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit(); }catch(e){ console.error('Initfel', e); }
-console.log('Projektregister v28.40 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v28.41 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
