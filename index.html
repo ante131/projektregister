@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v34.1</title>
+<title>Projektregister v34.2</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 34.1</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 34.2</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 34.1 – automatisk fillisteföring är AV som standard och slås på per dator – endast den som nålat mappen aktiverar</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 34.2 – unika ikoner per filtyp i katalogen; Word/Excel/PowerPoint öppnas via Utforskaren (pålitlig väg)</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -3032,7 +3032,7 @@ function uppdateraFilista(ev){
 }
 function filistaRad(p, i, x){
   const kb = (x.s||0)/1024;
-  return '<div class="file-row"><span>\ud83d\udcc4</span>' +
+  return '<div class="file-row"><span>' + filIkonG(x.p.split("/").pop()) + '</span>' +
     '<span style="flex:1;cursor:pointer;color:#3d5a2b" onclick="oppnaFilistaFil(\'' + p.id + '\',' + i + ')">' + esc(x.p) + '</span>' +
     '<span style="color:var(--muted);font-size:.78rem;white-space:nowrap">' + (kb > 1024? (kb/1024).toFixed(1) + " MB" : Math.round(kb) + " kB") + (x.d? " \u00b7 " + x.d : "") + '</span></div>';
 }
@@ -3047,6 +3047,15 @@ function renderFilista(p){
   if(!kanOppna){ html += '<div style="font-size:.78rem;color:#b45309;margin-top:4px">Koppla projektmappen f\u00f6r att kunna \u00f6ppna filerna direkt h\u00e4rifr\u00e5n.</div>'; }
   html += '<div style="margin-top:6px">' + p.filista.filer.map((x,i)=> filistaRad(p, i, x)).join("") + '</div></div>';
   return html;
+}
+function autoKatalogOppnaUtforskare(delar, namn){
+  try{
+    const relMapp = delar.slice(0, delar.length-1).join("/");
+    const abs = appBaseDir() + "\\" + relMapp.split("/").filter(Boolean).join("\\");
+    const uri = "search-ms:query=" + encodeURIComponent(namn) + "&crumb=location:" + encodeURIComponent(abs) + "&displayname=" + encodeURIComponent(namn);
+    window.location.href = uri;
+    toast("\ud83d\udcc1 \u00d6ppnar Utforskaren p\u00e5 filen \u201d" + namn + "\u201d – dubbelklicka den d\u00e4r s\u00e5 den startar i " + filTypNamn(namn) + ".");
+  }catch(e2){ toast("\u26a0 Filen kunde inte \u00f6ppnas."); }
 }
 function oppnaFilistaFil(pid, ix){
   const p = (data.projects||[]).find(x=>x.id===pid); if(!p) return;
@@ -3070,27 +3079,12 @@ function oppnaFilistaFil(pid, ix){
         return;
       }catch(e){}
     }
-    /* vagn 2: filens egen adress fran appens mapp (frys\u00e4ker navigation) */
-    const abs = appBaseDir() + "\\" + delar.join("\\");
-    const filUrl = mappPathToFileUrl(abs);
-    if(filUrl && arOfficeFil(namn)){
-      /* v33.6: Office-filer oppnas i Word/Excel/PowerPoint via Office-protokollet */
-      const prot = /\.(xlsx?|xlsm|csv)$/i.test(namn)? "ms-excel" : /\.pptx?$/i.test(namn)? "ms-powerpoint" : "ms-word";
-      const rawUrl = "file:///" + abs.split("\\").filter(Boolean).map(seg=>seg.replace(/ /g,"%20").replace(/#/g,"%23").replace(/\?/g,"%3F")).join("/");
-      window.location.href = prot + ":ofe|u|" + rawUrl;
-      toast("\ud83d\udcc4 \u00d6ppnar " + namn + " i " + (prot === "ms-word"? "Word" : prot === "ms-excel"? "Excel" : "PowerPoint") + ".");
-      return;
-    }
-    const w = filUrl? window.open(filUrl, "_blank") : null;
-    if(w){ toast("\ud83d\udcc4 \u00d6ppnar " + namn + "."); return; }
+    /* v34.2: Office-filer (Word/Excel/PowerPoint) oppnas via Utforskaren-pa-filen
+       (ms-protokollet visade sig opalitligt pa dessa maskiner; Utforskarvagen ar bevisad) */
+    if(arOfficeFil(namn)){ autoKatalogOppnaUtforskare(delar, namn); return; }
     /* vagn 3: Utforskaren pa filen - alltid fungerande */
-    try{
-      const relMapp = delar.slice(0, delar.length-1).join("/");
-      const absMapp = appBaseDir() + "\\" + relMapp.split("/").filter(Boolean).join("\\");
-      const uri = "search-ms:query=" + encodeURIComponent(namn) + "&crumb=location:" + encodeURIComponent(absMapp) + "&displayname=" + encodeURIComponent(namn);
-      window.location.href = uri;
-      toast("\ud83d\udcc1 \u00d6ppnar Utforskaren p\u00e5 filen \u201d" + namn + "\u201d \u2013 dubbelklicka den d\u00e4r.");
-    }catch(e2){ toast("\u26a0 Filen kunde inte \u00f6ppnas."); }
+    autoKatalogOppnaUtforskare(delar, namn);
+
   })();
 }
 
@@ -4466,7 +4460,7 @@ startSteg("l\u00e4ser lokalt minne\u2026");
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v34.1 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v34.2 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
