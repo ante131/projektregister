@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v34.0</title>
+<title>Projektregister v34.1</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 34.0</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 34.1</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 34.0 – AUTOMATISK fillisteföring: appen uppdaterar katalogerna själv var 10:e minut (oläsbara mappar hoppas över och rapporteras)</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 34.1 – automatisk fillisteföring är AV som standard och slås på per dator – endast den som nålat mappen aktiverar</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2121,6 +2121,7 @@ function renderFiler(p){
         <button class="btn-sm secondary" onclick="linkExternalFolder()" title="Välj en mapp var som helst på datorn – t.ex. en annan SharePoint-plats som projektmapp">🌐 Länka projektmapp (annan plats)</button>
         <button class="btn-sm" onclick="m2File()">📎 Bifoga fil(er)</button>
         <button class="btn-sm secondary" title="Välj projektmappen i dialogen – appen sparar filnamnen (inte filerna) och visar dem här" onclick="$('filistaInput').click()">📥 Uppdatera fillista</button>
+        <button class="btn-sm secondary" id="autoFilistaBtn" onclick="autoFilistaVaxla()" title="Automatisk fillisteföring på DENNA dator – endast för den som har 06. VA-PROJEKT som Alltid behåll på enheten. Andra datorer får katalogerna via synken."></button>
         <input type="file" id="filistaInput" style="display:none" webkitdirectory multiple onchange="uppdateraFilista(event)">
       </div></div>
     <div class="body">
@@ -2914,8 +2915,16 @@ function oppnaMappUtforskare(fid){
    och rapporteras - aldrig någon tyst frys. Katalogerna visas i appen som vanligt. */
 let autoFilistaPagar = false;
 function arAutoFilistaPa(){ return !webbMode && /^file:/i.test(location.protocol||""); }
+function autoFilistaAktiv(){ try{ return localStorage.getItem("va_reg_autoFilista") === "1"; }catch(e){ return false; } }
+function autoFilistaVaxla(){
+  const p = !autoFilistaAktiv();
+  try{ localStorage.setItem("va_reg_autoFilista", p? "1":"0"); }catch(e){}
+  toast(p? "⚡ Automatisk fillisteföring PÅ på denna dator – kräver att 06. VA-PROJEKT är ”Alltid behåll på den här enheten”." : "Automatisk fillisteföring av.");
+  const b = $("autoFilistaBtn"); if(b) b.textContent = (p? "⚡" : "ℹ") + " Auto-lista: " + (p? "PÅ" : "AV");
+  if(p){ try{ autoFilistaTick(); }catch(e){} }
+}
 async function autoFilistaTick(){
-  if(!arAutoFilistaPa() || autoFilistaPagar || document.hidden) return;
+  if(!arAutoFilistaPa() || !autoFilistaAktiv() || autoFilistaPagar || document.hidden) return;
   autoFilistaPagar = true;
   try{
     const missar = [];
@@ -4457,7 +4466,7 @@ startSteg("l\u00e4ser lokalt minne\u2026");
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v34.0 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v34.1 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
@@ -4489,6 +4498,7 @@ try{
 })();
 setTimeout(()=>{ try{ autoConnect(); }catch(e){} }, 4000);
 setTimeout(()=>{ try{ autoFilistaTick(); }catch(e){} }, 30000);
+try{ const ab = document.getElementById("autoFilistaBtn"); if(ab){ const pa = autoFilistaAktiv(); ab.textContent = (pa? "\u26a1" : "\u2139") + " Auto-lista: " + (pa? "P\u00c5" : "AV"); } }catch(e){}
 setInterval(()=>{ try{ autoFilistaTick(); }catch(e){} }, 600000); /* mjukstart: lat sidan rendera klar fore mapplasning */
 if(canFS && !data.hintShared){ setTimeout(()=>{ toast("💡 Tips: klicka på 📁 Anslut gemensam mapp (överst) och välj er SharePoint-mapp – du får en egen datafil (projektdata-dittnamn.json) och appen läser automatiskt in kollegors filer. Konfliktkopior skapas inte."); data.hintShared = true; persist(); }, 1500); }
 </script>
