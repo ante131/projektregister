@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v30.4</title>
+<title>Projektregister v30.5</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 30.4</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 30.5</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 30.4 – egen namndialog (fungerar även i SharePoints inbäddade ruta) + diagnostikruta</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 30.5 – känner av SharePoints förhandsvisning och visar direkt hur appen öppnas i egen flik</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -712,6 +712,31 @@ async function webbDiag(){
     const gammal = document.getElementById("webbDiag"); if(gammal) gammal.remove();
     document.body.insertAdjacentHTML("afterbegin", html);
   }catch(e){ try{ toast("Diagnosfel: " + (e.message||e)); }catch(e2){} }
+}
+function webbLagringOk(){
+  try{ localStorage.setItem("__lagringstest","1"); localStorage.removeItem("__lagringstest"); return true; }catch(e){ return false; }
+}
+function webbForhandsvisning(){
+  /* v30.5: SharePoints inbäddade förhandsvisning blockerar lagring + läsning - appen måste köras i egen flik */
+  const url = String(location.href||"");
+  const bg = document.createElement("div");
+  bg.style.cssText = "position:fixed;inset:0;background:rgba(245,248,242,.99);z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px";
+  bg.innerHTML = '<div style="max-width:600px;border:2px solid #b91c1c;border-radius:14px;padding:26px;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.25)">' +
+    '<h2 style="margin:0 0 10px">Öppna appen i en egen flik</h2>' +
+    '<p style="font-size:.9rem">SharePoints inbäddade förhandsvisning blockerar appens lagring och uppkoppling – därför ser appen tom ut här. Det är inte ett fel på appen eller dina data.</p>' +
+    '<p style="font-size:.9rem"><b>Gör så här (en gång – gör sedan gärna adressen till en genväg på skrivbordet):</b></p>' +
+    '<ol style="font-size:.9rem"><li>Klicka på <b>Kopiera adressen</b> nedan.</li><li>Öppna en <b>ny flik</b> (Ctrl+T).</li><li>Klistra in adressen i adressfältet (Ctrl+V) och tryck Enter.</li><li>Appen startar där – skriv ditt namn, klart!</li></ol>' +
+    '<textarea id="webbUrlRuta" readonly style="width:100%;height:74px;font-family:monospace;font-size:.72rem;border:1px solid #ccc;border-radius:8px;padding:8px;box-sizing:border-box">' + esc(url) + '</textarea>' +
+    '<div style="display:flex;gap:8px;margin-top:10px"><button id="webbKopieraBtn" style="background:#54783c;color:#fff;border:none;border-radius:8px;padding:10px 18px;cursor:pointer;font:inherit">' + '📋 Kopiera adressen</button>' +
+    '<button id="webbOppnaBtn" style="background:#fff;color:#54783c;border:1px solid #54783c;border-radius:8px;padding:10px 18px;cursor:pointer;font:inherit">' + '📄 Försök öppna i egen flik</button></div></div>';
+  document.body.appendChild(bg);
+  try{ const ta = bg.querySelector("#webbUrlRuta"); ta.focus(); ta.select(); }catch(e){}
+  bg.querySelector("#webbKopieraBtn").onclick = ()=>{
+    try{ navigator.clipboard.writeText(url); }catch(e){}
+    const ta = bg.querySelector("#webbUrlRuta"); try{ ta.select(); document.execCommand("copy"); }catch(e){}
+    const b = bg.querySelector("#webbKopieraBtn"); b.textContent = "Kopierad! Öppna ny flik och klistra in";
+  };
+  bg.querySelector("#webbOppnaBtn").onclick = ()=>{ const w = window.open(url, "_blank"); if(!w){ const ta = bg.querySelector("#webbUrlRuta"); try{ ta.select(); }catch(e){} } };
 }
 async function webbStart(){
   try{ spRegFolderV = await spRegFolderHitta(); }catch(e){}
@@ -1371,7 +1396,11 @@ function kopieraSokvag(){
   prompt("Markera och kopiera s\u00f6kv\u00e4gen (Ctrl+C):", path);
 }
 async function autoConnect(){
-  if(AR_WEBB){ try{ await webbStart(); }catch(e){} return; }
+  if(AR_WEBB){
+    if(!webbLagringOk()){ webbForhandsvisning(); return; }
+    try{ await webbStart(); }catch(e){}
+    return;
+  }
   if(!canFS) return;
   const dir = await idbGet("sharedDirHandle");
   const namn = await idbGet("ownEntryName");
@@ -4123,7 +4152,8 @@ function startSteg(t){ const b = document.getElementById("startBanner"); if(b) b
 window.addEventListener("error", e=>{ const b = document.getElementById("startBanner"); if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Fel i appen: " + (e && e.message? e.message : "ok\u00e4nt") + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; } });
 window.addEventListener("unhandledrejection", e=>{ const b = document.getElementById("startBanner"); if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Fel i appen: " + (e && e.reason? String(e.reason).slice(0,120) : "ok\u00e4nt") + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; } });
 try{
-  startSteg("l\u00e4ser lokalt minne\u2026");
+  if(AR_WEBB && !webbLagringOk()){ webbForhandsvisning(); }
+startSteg("l\u00e4ser lokalt minne\u2026");
   load();
   startSteg("ritar projektlistan\u2026");
   updateSaveInfo(); sharedUI(); renderStats(); render(); veckoFokusInit();
@@ -4134,7 +4164,7 @@ try{
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v30.4 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v30.5 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
