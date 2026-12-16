@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v32.0</title>
+<title>Projektregister v33.0</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 32.0</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 33.0</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 32.0 – MAPP-LÄSNINGEN BYTER VÄG: fil-protokollet i stället för filläs-API:t – cmd-testet bevisade att filläs-API:t var frystriggern</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 33.0 – projektmappar öppnas i UTFORSKAREN – appen läser aldrig mappinnehållet själv = fryssäkert per konstruktion</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -1879,7 +1879,7 @@ function showList(){
   render(); renderStats();
   window.scrollTo(0,0);
 }
-function openDetail(id){ try{ mappAntalUppdatera(); }catch(e){}
+function openDetail(id){
   const p = data.projects.find(x=>x.id===id); if(!p) return;
   currentDetail = id;
   $("listView").style.display = "none";
@@ -2124,16 +2124,13 @@ function renderFiler(p){
     <div class="body">
     <div id="filerDrop" ondragover="filerDragOver(event)" ondragleave="filerDragUt(event)" ondrop="filerDroppa(event)" style="border:2px dashed var(--border);border-radius:12px;padding:14px;text-align:center;color:var(--muted);font-size:.85rem;margin-bottom:12px;background:#f2f7ee">\ud83d\udce6 <b>Dra och sl\u00e4pp filer h\u00e4r</b> \u2013 de sparas som kopior i projektets mapp och syns f\u00f6r alla (max ' + Math.round(MAX_FIL_MAPP/(1024*1024)) + ' MB/st)</div>
     ${projektMappBlock(p)}${ (p.filer||[]).length? p.filer.map((f,i)=>`
-      ${f.externMapp? `<div class="file-row" ondragover="mappOver(event,this)" ondragleave="mappUt(event,this)" ondrop="mappFilSlapp(event,'${esc(f.id)}','',this)" title="Dra filer hit för att lägga dem i mappen"><span>🌐 <b>${esc(f.namn)}</b> <span style="color:var(--muted);font-size:.78rem">(extern projektmapp – innehållet visas live; kräver återanslutning en gång per öppning)</span></span>
+      ${f.externMapp? `<div class="file-row"><span>🌍 <b>${esc(f.namn)}</b> <span style="color:var(--muted);font-size:.78rem">(extern mapp-länk – ta bort den och koppla mappen via 🔂 Koppla projektmapp istället, så får mappen knappen 📂 Öppna i Utforskaren)</span></span>
         <span style="display:flex;gap:6px;align-items:center">
-        <button class="mail-btn" style="border:none;cursor:pointer" onclick="toggleFolderFiles('${esc(f.id)}')">Visa filer</button>
-        <button class="icon-btn" title="Ta bort länken (mappen påverkas ej)" onclick="delItem('filer',${i},'mapp_lanken')">🗑</button></span></div>
-        <div id="fold-${esc(f.id)}" style="display:none;padding-left:26px"></div>`:
-      f.folderLink? `<div class="file-row" ondragover="mappOver(event,this)" ondragleave="mappUt(event,this)" ondrop="mappFilSlapp(event,'${esc(f.id)}','',this)" title="Dra filer hit för att lägga dem i mappen"><span>📁 <b>${esc(f.namn)}</b> <span id="mappCnt-${esc(f.id)}" style="color:var(--muted);font-size:.78rem"></span> <span style="color:var(--muted);font-size:.78rem">(mapplänk – innehållet hämtas live, nya filer syns automatiskt)</span></span>
+        <button class="icon-btn" title="Ta bort länken (mappen påverkas ej)" onclick="delItem('filer',${i},'mapp_lanken')">🗑</button></span></div>`:
+      f.folderLink? `<div class="file-row"><span>📁 <b>${esc(f.namn)}</b> <span style="color:var(--muted);font-size:.78rem">(mapplänk – öppnas i Utforskaren)</span></span>
         <span style="display:flex;gap:6px;align-items:center">
-        <button class="mail-btn" style="border:none;cursor:pointer" onclick="toggleFolderFiles('${esc(f.id)}')">Visa filer</button>
-        <button class="icon-btn" title="Ta bort länken (mappen raderas ej)" onclick="delItem('filer',${i},'mapp_lanken')">🗑</button></span></div>
-        <div id="fold-${esc(f.id)}" style="display:none;padding-left:26px"></div>`:`<div class="file-row"><span>📄 <b>${esc(f.namn)}</b>${f.mapp?` <span style="color:var(--muted);font-size:.78rem">${f.lankFil?"(direktlänk – alltid senaste version)":"(kopia i mappen – "+((f.storlek||0)/1024).toFixed(0)+" kB)"}</span>`:f.url?` <span style="color:var(--muted);font-size:.78rem">(länk)</span>`:` <span style="color:var(--muted);font-size:.78rem">${((f.storlek||0)/1024).toFixed(0)} kB</span>`}</span>
+        <button class="mail-btn" style="border:none;cursor:pointer" title="Öppnar projektmappen i ett Utforskarfönster" onclick="oppnaMappUtforskare('${esc(f.id)}')">📂 Öppna i Utforskaren</button>
+        <button class="icon-btn" title="Ta bort länken (mappen raderas ej)" onclick="delItem('filer',${i},'mapp_lanken')">🗑</button></span></div>`:`<div class="file-row"><span>📄 <b>${esc(f.namn)}</b>${f.mapp?` <span style="color:var(--muted);font-size:.78rem">${f.lankFil?"(direktlänk – alltid senaste version)":"(kopia i mappen – "+((f.storlek||0)/1024).toFixed(0)+" kB)"}</span>`:f.url?` <span style="color:var(--muted);font-size:.78rem">(länk)</span>`:` <span style="color:var(--muted);font-size:.78rem">${((f.storlek||0)/1024).toFixed(0)} kB</span>`}</span>
         <span style="display:flex;gap:6px;align-items:center">
         ${f.url? `<a class="mail-btn" href="${esc(f.url)}" target="_blank">Öppna</a>`:
           f.mapp? `<button class="mail-btn" style="border:none;cursor:pointer" onclick="openAttached(${i})">Hämta/Öppna</button>`:
@@ -2167,7 +2164,6 @@ async function filerDroppa(ev){
     }
     toast("\ud83d\udce6 " + n + " fil(er) sparade i projektmappen \u2013 syns nu p\u00e5 projektet hos alla.");
     openDetail(currentDetail);
-    try{ mappAntalUppdatera(); }catch(e){}
   }catch(e){ toast("\u26a0 Kunde inte spara filerna: " + (e.message||"")); }
 }
 function mappSokvagKey(id){ return "mappSokvag-"+id; }
@@ -2377,7 +2373,7 @@ async function mappVald(){
     }
     arr.push({id:uid(), namn:namnet, mapp:rel, datum:new Date().toISOString(), lankFil:true, folderLink:true});
     markP(p); saveAll(); openDetail(currentDetail);
-    toast("\ud83d\udcc1 Projektmappen \u00ab" + namnet + "\u00bb \u00e4r nu kopplad med LIVE-fillista: " + rel);
+    toast("\ud83d\udcc1 Projektmappen \u00ab" + namnet + "\u00bb \u00e4r nu kopplad \u2013 knappen \u00d6ppna i Utforskaren \u00e4r aktiv:  " + rel);
     return;
   }
   if(!sharedDir){
@@ -2521,7 +2517,7 @@ async function mappChooseCurrent(){
   }
   arr.push({id:uid(), namn:namnet, mapp:rel, datum:new Date().toISOString(), lankFil:true, folderLink:true});
   markP(p); saveAll(); closeBrowse(); openDetail(currentDetail);
-  toast("📁 Projektmappen «" + namnet + "» är nu kopplad med LIVE-fillista – filer, undermappar, dra-och-släpp och sökning fungerar som för Ny projektmapp.");
+  toast("📁 Projektmappen «" + namnet + "» är nu kopplad – knappen Öppna i Utforskaren är aktiv.");
 }
 async function linkInFolderForm(){
   if(!sharedDir){ toast("⚠ Anslut den gemensamma mappen (📁) först."); return; }
@@ -2896,6 +2892,17 @@ async function lasMappViaFetch(absSokvag){
     poster.push({namn: namn, arMapp: /\/$/.test(href)});
   });
   return poster;
+}
+/* v33.0: projektmappen öppnas i UTFORSKAREN – appen läser aldrig mappinnehållet själv */
+function oppnaMappUtforskare(fid){
+  const p = getDetail(); if(!p) return;
+  const f = (p.filer||[]).find(x=>x.id===fid); if(!f) return;
+  const relSok = String(f.mapp||"").replace(/^\/+|\/+$/g, "");
+  if(!relSok){ toast("⚠ Mappen saknar sökväg – ta bort länken och koppla mappen igen."); return; }
+  const abs = appBaseDir() + "\\" + relSok.split("/").filter(Boolean).join("\\");
+  const uri = "search-ms:query=*&crumb=location:" + encodeURIComponent(abs) + "&displayname=" + encodeURIComponent(f.namn || "Projektmapp");
+  window.location.href = uri;
+  toast("📂 Utforskaren öppnas på mappen – godkänn med knappen i webbläsarfrågan om den visas.");
 }
 async function toggleFolderFiles(fid, tvinga){
   const p = getDetail(); if(!p) return;
@@ -4269,7 +4276,7 @@ startSteg("l\u00e4ser lokalt minne\u2026");
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v32.0 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v33.0 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
