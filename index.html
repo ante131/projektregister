@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v34.10</title>
+<title>Projektregister v34.11</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 34.10</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 34.11</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 34.10 – roten kan även vara en enskild projektmapp + tydligare aktiveringsinstruktion</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 34.11 – välj projektmappen direkt (eller huvudmappen) – flera rötter kan läggas till</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2909,38 +2909,44 @@ function oppnaMappUtforskare(fid){
 }
 /* v33.1 FILKATALOG: listningen sker i Windows mapp-dialog (OS-sidan), appen sparar endast
    namn/storlek/datum i projektdata. Visning + öppning i appen = enskilda filer = fryssäkert. */
-/* v34.8 AUTOMATISK FILLISTEFÖRING via filhandtag: användaren väljer 06. VA-PROJEKT
-   EN gång vid aktivering (appen minns mappen; "Tillåt" en gång per appstart som vanligt).
-   Listning via filhandtag fungerar för lokala mappar; oläsbara mappar hoppas över
-   och rapporteras. Metadata (storlek/datum) hämtas - säkert för lokala filer. */
+/* v34.11 AUTOMATISK FILLISTEFÖRING via filhandtag: användaren väljer antingen
+   en enskild projektmapp (per projekt) ELLER huvudmappen (täcker alla) –
+   och kan lägga till flera mappar. Appen minns dem alla; "Tillåt" en gång
+   per appstart som vanligt. Oläsbara mappar hoppas över och rapporteras. */
 let autoFilistaPagar = false;
-let autoDirHandle = null;
+let autoDirHandles = null;
 function arAutoFilistaPa(){ return !webbMode && /^file:/i.test(location.protocol||""); }
 function autoFilistaAktiv(){ try{ return localStorage.getItem("va_reg_autoFilista") === "1"; }catch(e){ return false; } }
 async function autoDirHamta(){
-  if(autoDirHandle) return autoDirHandle;
-  try{ autoDirHandle = await idbGet("autoDirHandle"); }catch(e){}
-  return autoDirHandle || null;
+  if(autoDirHandles) return autoDirHandles;
+  let list = [];
+  try{ list = (await idbGet("autoDirHandles")) || []; }catch(e){}
+  if(!list.length){ try{ const g = await idbGet("autoDirHandle"); if(g) list = [g]; }catch(e){} }
+  autoDirHandles = list.filter(Boolean);
+  return autoDirHandles;
 }
 async function autoFilistaVaxla(){
   const pa = !autoFilistaAktiv();
-  const b = $("autoFilistaBtn"); if(b) b.textContent = "\u23f3 Auto-lista\u2026";
   if(pa){
     if(!canFS){ toast("\u26a0 Din webbl\u00e4sare saknar st\u00f6d f\u00f6r detta. Anv\u00e4nd Chrome/Edge med er genv\u00e4g."); return; }
     try{
-      toast("VIKLIGT: v\u00e4lj HUVUDMAPPEN 06. VA-PROJEKT \u2013 INTE en enskild projektmapp. Appen minns valet.");
+      toast("V\u00e4lj en projektmapp ELLER huvudmappen 06. VA-PROJEKT (täcker alla projekt). Du kan lägga till fler mappar senare genom att sl\u00e5 Auto-lista av och p\u00e5.");
       const dir = await showDirectoryPicker({ mode: "readwrite" });
-      await idbSet("autoDirHandle", dir);
-      autoDirHandle = dir;
+      const list = await autoDirHamta();
+      let finns = false;
+      for(const r of list){ try{ if(r.name === dir.name) finns = true; }catch(e){} }
+      if(!finns) list.push(dir);
+      await idbSet("autoDirHandles", list);
+      autoDirHandles = list;
       try{ localStorage.setItem("va_reg_autoFilista", "1"); }catch(e){}
-      toast("\u26a1 Automatisk fillistef\u00f6ring P\u00c5 \u2013 katalogerna uppdateras nu och var 10:e minut.");
+      toast("\u26a1 Auto-lista P\u00c5 \u2013 " + list.length + " mapp" + (list.length===1?"":"ar") + " sparad" + (list.length===1?"":"e") + ".");
       await autoFilistaTick(true);
     }catch(e){
-      toast("\u26a0 Ingen mapp valdes \u2013 automatiken \u00e4r inte aktiverad.");
+      toast("\u26a0 Ingen mapp valdes \u2013 inget \u00e4ndrat.");
     }
   } else {
     try{ localStorage.setItem("va_reg_autoFilista", "0"); }catch(e){}
-    toast("Automatisk fillistef\u00f6ring av.");
+    toast("Automatisk fillistef\u00f6ring av (sparade mappar finns kvar tills du sl\u00e5r p\u00e5 och v\u00e4ljer igen).");
   }
   const b2 = $("autoFilistaBtn"); if(b2){ const p = autoFilistaAktiv(); b2.textContent = (p? "\u26a1" : "\u2139") + " Auto-lista: " + (p? "P\u00c5" : "AV"); }
 }
@@ -2948,57 +2954,56 @@ async function autoFilistaTick(forcerad){
   if(!arAutoFilistaPa() || !autoFilistaAktiv()) return;
   if(!forcerad && document.hidden) return;
   if(autoFilistaPagar) return;
-  const dir = await autoDirHamta();
-  if(!dir){ toast("\u26a0 Auto-lista: tryck p\u00e5 knappen och v\u00e4lj 06. VA-PROJEKT en g\u00e5ng."); return; }
-  let perm = "granted";
-  try{ perm = await dir.queryPermission({mode:"readwrite"}); }catch(e){}
-  if(perm !== "granted"){
-    if(forcerad){ try{ perm = await dir.requestPermission({mode:"readwrite"}); }catch(e){} }
-    if(perm !== "granted"){ toast("\u26a0 Auto-lista: tryck p\u00e5 \u26a1-knappen och godk\u00e4nn mappen (en g\u00e5ng per appstart)."); return; }
+  const rötter = await autoDirHamta();
+  if(!rötter.length){ toast("\u26a0 Auto-lista: tryck p\u00e5 knappen och v\u00e4lj en projektmapp eller huvudmappen en g\u00e5ng."); return; }
+  const godkanda = [];
+  for(const r of rötter){
+    let perm = "granted";
+    try{ perm = await r.queryPermission({mode:"readwrite"}); }catch(e){}
+    if(perm !== "granted" && forcerad){ try{ perm = await r.requestPermission({mode:"readwrite"}); }catch(e){} }
+    if(perm === "granted") godkanda.push(r);
   }
+  if(!godkanda.length){ toast("\u26a0 Auto-lista: tryck p\u00e5 \u26a1-knappen och godk\u00e4nn mapparna (en g\u00e5ng per appstart)."); return; }
   autoFilistaPagar = true;
   try{
     const missar = [];
+    const lasnaNamn = [];
     for(const p of (data.projects||[])){
       const f = (p.filer||[]).find(x=>x.folderLink && x.mapp);
       if(!f) continue;
       const delar = String(f.mapp||"").split("/").filter(Boolean);
       if(!delar.length) continue;
-      let dh = null, ok = false;
-      /* v34.10: om ROTEN ar själva projektmappen räcker den direkt */
-      let rotNamn2 = "";
-      try{ rotNamn2 = dir.name || ""; }catch(e){}
-      if(rotNamn2 && rotNamn2 === delar[delar.length-1]){ dh = dir; ok = true; }
-      /* v34.9: prova hela sokvagen och dess suffix (talar om kopplingen innehaller rot-namnet) */
-      for(let start = 0; start < delar.length && !ok; start++){
-        try{
-          let d2 = dir;
-          for(let i = start; i < delar.length; i++){ d2 = await d2.getDirectoryHandle(delar[i]); }
-          dh = d2; ok = true;
-        }catch(e){}
-      }
       const mappNamn = delar[delar.length-1];
-      if(!ok){ if(!missar.includes(mappNamn)) missar.push(mappNamn); continue; }
+      let dh = null;
+      for(const r of godkanda){
+        let rNamn = ""; try{ rNamn = r.name || ""; }catch(e){}
+        if(rNamn && rNamn === mappNamn){ dh = r; break; }
+        for(let start = 0; start < delar.length && !dh; start++){
+          try{
+            let d2 = r;
+            for(let i = start; i < delar.length; i++){ d2 = await d2.getDirectoryHandle(delar[i]); }
+            dh = d2;
+          }catch(e){}
+        }
+        if(dh) break;
+      }
+      if(!dh){ if(!missar.includes(mappNamn)) missar.push(mappNamn); continue; }
       const ut = await autoKatalog(dh, "", 0);
       if(ut === null){ if(!missar.includes(mappNamn)) missar.push(mappNamn); continue; }
       const ny = JSON.stringify(ut);
       const gammal = p.filista? JSON.stringify(p.filista.filer||[]) : "";
       if(ny !== gammal){ p.filista = { t: Date.now(), filer: ut }; markP(p); }
+      lasnaNamn.push((p.namn||mappNamn) + ": " + ut.length + " filer");
     }
     try{ saveAll(); }catch(e){}
     const cur = getDetail(); if(cur) renderFiler(cur);
-    /* v34.9: tydlig rapport - rot, lasna projekt med antal, misslyckade */
-    let rotNamn = "?";
-    try{ rotNamn = dir.name || "?"; }catch(e){}
-    const lasna = (data.projects||[]).filter(x=>x.filista && x.filista.filer && x.filista.filer.length && (x.filista.t||0) > (Date.now() - 120000)).map(x=> x.namn + ": " + (x.filista.filer.length) + " filer");
-    let rapp = "Auto-lista \u2013 rot: " + rotNamn + " \u00b7 " + (lasna.length? lasna.join(", ") : "0 projekt med mappl\u00e4nk l\u00e4stes");
+    let rapp = "Auto-lista \u2013 rot: " + godkanda.map(r=>{ try{ return r.name; }catch(e){ return "?"; } }).join(", ") + " \u00b7 " + (lasnaNamn.length? lasnaNamn.join(", ") : "0 projekt med mappl\u00e4nk l\u00e4stes");
     if(missar.length) rapp += " \u00b7 MISSLYCKADES: " + missar.slice(0,5).join(", ");
     toast(rapp);
   }catch(e){ /* tyst - nasta tick forsoker igen */ }
   autoFilistaPagar = false;
 }
 async function autoKatalog(dh, pref, djup){
-  /* ENBAST lokala mappar listas via filhandtag; tidsvakt 10 s; djuptak 4 */
   if(djup > 4) return [];
   const start = Date.now();
   const ut = [];
@@ -4574,7 +4579,7 @@ startSteg("l\u00e4ser lokalt minne\u2026");
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v34.10 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v34.11 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
