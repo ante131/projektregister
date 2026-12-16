@@ -242,11 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 30.11</b></div>
-    </div>
-  </div>
-  <div class="actions">
-      <span class="saveinfo" id="saveInfo">Senast sparat: –</span>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 31.0 \u2013 frys-skydd: fillistningen har tidsvakt och filantalet l\u00e4ser bara aktuell niv\u00e5 (ingen dold rekursion)</span>
             <button id="sharedBtn" title="Koppla appen mot den gemensamma SharePoint-mappen – du får en egen datafil och läser in kollegors" style="display:none" onclick="connectFolder()">📁 Anslut gemensam mapp</button>
       <span class="saveinfo" id="sharedStatus" style="display:none"></span>
       <button id="syncBtn" style="display:none" title="Hämta andras ändringar och spara till filen nu" onclick="syncNow()">🔄 Synka nu</button>
@@ -2859,20 +2855,23 @@ async function mappAntalUppdatera(){
   const p = getDetail(); if(!p || !sharedDir) return;
   for(const f of (p.filer||[])){
     if(!f.folderLink || !f.mapp) continue;
-    const span = $("mappCnt-"+f.id);
+    const span = $("mappCnt-" + f.id);
     if(!span) continue;
     try{
       const dh = await resolveDir(f.mapp);
-      let n = 0;
-      async function rakna(node, djup){
-        if(djup > 3) return;
-        for await (const e of node.values()){
-          if(e.kind === "file"){ if(/^projektdata.*\.json$/i.test(e.name)) continue; n++; }
-          else if(e.kind === "directory"){ try{ await rakna(await node.getDirectoryHandle(e.name), djup+1); }catch(e){} }
-        }
+      /* v31.0 FRYS-SKYDD: bara AKTUELL NIVA (ingen rekursion), ENBART namn,
+         tidsvakt 5 s och tak 600 poster - inga djuplasningar i bakgrunden */
+      let n = 0, antal = 0, klar = false;
+      const startTid = Date.now();
+      const vakt = setTimeout(()=>{ klar = true; }, 5000);
+      for await (const e of dh.values()){
+        n++;
+        if(klar || n > 600){ klar = true; break; }
+        if(n % 50 === 0){ await new Promise(r=>setTimeout(r, 0)); if(Date.now() - startTid > 5000){ klar = true; break; } }
+        if(e.kind === "file" && !/^projektdata.*\.json$/i.test(e.name)) antal++;
       }
-      await rakna(dh, 0);
-      span.textContent = "(" + n + " filer)";
+      clearTimeout(vakt);
+      span.textContent = "(" + antal + (klar? "+" : "") + " filer)";
     }catch(e){}
   }
 }
@@ -2924,10 +2923,17 @@ async function toggleFolderFiles(fid, tvinga){
       dh = await resolveDir(cur? (f.mapp + "/" + cur) : f.mapp);
     }
     /* Bara AKUELL NIVA las (ingen rekursion) - ett klick pa "Visa filer" oppnar bara en mapp, inte hela tradet */
+    let lasAvbruten = false;
+    const lasStart = Date.now();
     async function ga(node, pref){
       for await (const e of node.values()){
         totalt++;
         if(totalt > 2500){ return; }
+        /* v31.0 FRYS-SKYDD: mikropaus var 50:e post + tidsvakt 10 s - en fastnad lasning avbryts */
+        if(totalt % 50 === 0){
+          await new Promise(r=>setTimeout(r, 0));
+          if(Date.now() - lasStart > 10000){ lasAvbruten = true; return; }
+        }
         if(e.kind === "file"){
           if(/^projektdata.*\.json$/i.test(e.name)) continue;
           /* ENBART namn las - inga metadataanrop (storlek/datum) overhuvudtaget */
@@ -2939,6 +2945,7 @@ async function toggleFolderFiles(fid, tvinga){
     }
     await ga(dh, "");
     }
+    if(lasAvbruten) toast("\u26a0 L\u00e4sningen avbr\u00f6ts \u2013 mappen \u00e4r stor eller online-only i OneDrive. Tryck \u21bb f\u00f6r att f\u00f6rs\u00f6ka l\u00e4sa f\u00e4rre filer \u00e4n en g\u00e5ng till, eller \u00f6ppna mappen i Utforskaren en stund och tryck sedan \u21bb.");
     if(totalt > 2500) toast("\u26a0 Mappen \u00e4r mycket stor \u2013 listan \u00e4r begr\u00e4nsad till de f\u00f6rsta posterna.");
     it.forEach((x,ix)=>{ x._ix = ix; if(f.externMapp) x.ext = fid; });
     folderItems[fid] = it;
