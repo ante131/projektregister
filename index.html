@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v30.8</title>
+<title>Projektregister v30.9</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 30.8</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 30.9</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 30.8 – full webbläsarlagring blockerar inte längre – appen rensar cachen och sparar till SharePoint-filerna</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 30.9 – förhandsvisnings-rutan visar nu alltid kopierbar direktadress till appen</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -734,6 +734,9 @@ function namnBannerWebb(){
   inp.onkeydown = (e)=>{ if(e.key === "Enter") ga(); };
   setTimeout(()=>{ try{ inp.focus(); }catch(e){} }, 100);
 }
+/* v30.9: kanda direktadressen till appen i er SharePoint - reserv nar forhandsvisningen döljer allt */
+const SP_DIRURL = "https://kommunsamverkan.sharepoint.com/teams/UPP-SSF-Tekniskagemensamt-VA/Delade%20dokument/06.%20VA-PROJEKT/";
+const SP_FILNAMN = "index-v30-9.html";
 function arLokalFil(){ try{ return /^file:/i.test(location.protocol||""); }catch(e){ return false; } }
 function webbDirektUrl(){
   try{ if(/^https:/i.test(location.protocol||"")) return String(location.href||""); }catch(e){}
@@ -746,8 +749,9 @@ function webbDirektUrl(){
       return ref;
     }
   }catch(e){}
-  return "";
+  return SP_DIRURL + SP_FILNAMN;  /* reserv: kanda adressen */
 }
+
 function lagringTyp(){
   try{
     const x = localStorage.getItem(LS_KEY);
@@ -4223,7 +4227,7 @@ startSteg("l\u00e4ser lokalt minne\u2026");
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v30.8 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v30.9 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
