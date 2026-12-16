@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v33.0</title>
+<title>Projektregister v33.1</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 33.0</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 33.1</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 33.0 – projektmappar öppnas i UTFORSKAREN – appen läser aldrig mappinnehållet själv = fryssäkert per konstruktion</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 33.1 – filkatalog: uppdatera via mapp-dialogen, filerna visas och öppnas i appen (frysäkert)</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2120,6 +2120,8 @@ function renderFiler(p){
         <button class="btn-sm secondary" onclick="skapaProjektMapp()" title="Skapar en undermapp i den gemensamma mappen och länkar den till projektet – allt du och kollegorna lägger där syns på projektet">&#128193; Ny projektmapp</button>
         <button class="btn-sm secondary" onclick="linkExternalFolder()" title="Välj en mapp var som helst på datorn – t.ex. en annan SharePoint-plats som projektmapp">🌐 Länka projektmapp (annan plats)</button>
         <button class="btn-sm" onclick="m2File()">📎 Bifoga fil(er)</button>
+        <button class="btn-sm secondary" title="Välj projektmappen i dialogen – appen sparar filnamnen (inte filerna) och visar dem här" onclick="$('filistaInput').click()">📥 Uppdatera fillista</button>
+        <input type="file" id="filistaInput" style="display:none" webkitdirectory multiple onchange="uppdateraFilista(event)">
       </div></div>
     <div class="body">
     <div id="filerDrop" ondragover="filerDragOver(event)" ondragleave="filerDragUt(event)" ondrop="filerDroppa(event)" style="border:2px dashed var(--border);border-radius:12px;padding:14px;text-align:center;color:var(--muted);font-size:.85rem;margin-bottom:12px;background:#f2f7ee">\ud83d\udce6 <b>Dra och sl\u00e4pp filer h\u00e4r</b> \u2013 de sparas som kopior i projektets mapp och syns f\u00f6r alla (max ' + Math.round(MAX_FIL_MAPP/(1024*1024)) + ' MB/st)</div>
@@ -2137,7 +2139,7 @@ function renderFiler(p){
           `<a class="mail-btn" href="${f.data}" download="${esc(f.namn)}">Hämta</a>`}
         <button class="icon-btn" title="Ta bort" onclick="delItem('filer',${i},'filen')">🗑</button></span></div>`}`).join("")
       : '<span style="color:var(--muted)">Länka till dokument i SharePoint-mappen eller bifoga flera filer samtidigt (max '+(MAX_FIL/(1024*1024))+' MB).</span>'}
-    </div></div>`;
+    ${renderFilista(p)}</div></div>`;
 }
 function filerDragOver(ev){ ev.preventDefault(); const dz = $("filerDrop"); if(dz) dz.style.borderColor = "var(--primary)"; }
 function filerDragUt(ev){ const dz = $("filerDrop"); if(dz) dz.style.borderColor = "var(--border)"; }
@@ -2904,6 +2906,62 @@ function oppnaMappUtforskare(fid){
   window.location.href = uri;
   toast("📂 Utforskaren öppnas på mappen – godkänn med knappen i webbläsarfrågan om den visas.");
 }
+/* v33.1 FILKATALOG: listningen sker i Windows mapp-dialog (OS-sidan), appen sparar endast
+   namn/storlek/datum i projektdata. Visning + öppning i appen = enskilda filer = fryssäkert. */
+function uppdateraFilista(ev){
+  const fils = ev.target && ev.target.files? ev.target.files : [];
+  if(!fils || !fils.length){ return; }
+  const p = getDetail(); if(!p) return;
+  const ut = [];
+  for(const fl of fils){
+    const rel = String(fl.webkitRelativePath||fl.name||"");
+    const d = rel.split("/");
+    d.shift(); /* rotmappens namn bort */
+    const under = d.join("/");
+    if(!under || /(^|\/)projektfiler(\/|$)/i.test(under)) continue;
+    ut.push({p: under, s: fl.size||0, d: fl.lastModified? new Date(fl.lastModified).toISOString().slice(0,10) : ""});
+  }
+  p.filista = { t: Date.now(), filer: ut };
+  markP(p); saveAll(); renderFiler(p);
+  toast("\ud83d\udce5 Filkatalogen uppdaterad: " + ut.length + " filer sparade i projektet \u2013 syns f\u00f6r alla direkt.");
+  ev.target.value = "";
+}
+function filistaRad(p, i, x){
+  const kb = (x.s||0)/1024;
+  return '<div class="file-row"><span>\ud83d\udcc4</span>' +
+    '<span style="flex:1;cursor:pointer;color:#3d5a2b" onclick="oppnaFilistaFil(\'' + p.id + '\',' + i + ')">' + esc(x.p) + '</span>' +
+    '<span style="color:var(--muted);font-size:.78rem;white-space:nowrap">' + (kb > 1024? (kb/1024).toFixed(1) + " MB" : Math.round(kb) + " kB") + (x.d? " \u00b7 " + x.d : "") + '</span></div>';
+}
+function renderFilista(p){
+  if(!p || !p.filista || !(p.filista.filer||[]).length) return "";
+  const f = (p.filer||[]).find(x=>x.folderLink && x.mapp);
+  const kanOppna = !!f;
+  const dt = new Date(p.filista.t||0);
+  let html = '<div style="margin-top:14px;padding-top:10px;border-top:1px dashed var(--muted)">';
+  html += '<b>\ud83d\udcc1 Filkatalog fr\u00e5n projektmappen</b> <span style="color:var(--muted);font-size:.78rem">(uppdaterad ' +
+    dt.toLocaleDateString("sv-SE") + " kl " + dt.toLocaleTimeString("sv-SE",{hour:"2-digit",minute:"2-digit"}) + ' \u2013 \u00e5teruppdatera med knappen \ud83d\udce5 Uppdatera fillista)</span>';
+  if(!kanOppna){ html += '<div style="font-size:.78rem;color:#b45309;margin-top:4px">Koppla projektmappen f\u00f6r att kunna \u00f6ppna filerna direkt h\u00e4rifr\u00e5n.</div>'; }
+  html += '<div style="margin-top:6px">' + p.filista.filer.map((x,i)=> filistaRad(p, i, x)).join("") + '</div></div>';
+  return html;
+}
+function oppnaFilistaFil(pid, ix){
+  const p = (data.projects||[]).find(x=>x.id===pid); if(!p) return;
+  const f = (p.filer||[]).find(x=>x.folderLink && x.mapp);
+  if(!f || !p.filista || !p.filista.filer[ix]){ toast("\u26a0 Koppla projektmappen f\u00f6rst \u2013 d\u00e5 kan filerna \u00f6ppnas h\u00e4rifr\u00e5n."); return; }
+  const rel = p.filista.filer[ix].p;
+  const abs = appBaseDir() + "\\" + f.mapp.split("/").filter(Boolean).join("\\") + "\\" + rel.split("/").filter(Boolean).join("\\");
+  const url = "file:///" + abs.split("\\").filter(Boolean).map(seg=>encodeURIComponent(seg)).join("/");
+  fetch(url).then(r=>{ if(!r.ok) throw Error("HTTP " + r.status); return r.blob(); })
+    .then(b=>{
+      const u = URL.createObjectURL(b);
+      const namn = rel.split("/").pop();
+      if(/\.(pdf|png|jpe?g|gif|bmp|webp|svg|txt|md)$/i.test(namn)) window.open(u, "_blank");
+      else{ const a = document.createElement("a"); a.href = u; a.download = namn; a.click(); toast("\u2913\ufe0f Laddar ner: " + namn + " \u2013 \u00f6ppna den fr\u00e5n nedladdningarna."); }
+      setTimeout(()=>URL.revokeObjectURL(u), 60000);
+    })
+    .catch(e=>toast("\u26a0 Filen kunde inte \u00f6ppnas: " + (e.message||e)));
+}
+
 async function toggleFolderFiles(fid, tvinga){
   const p = getDetail(); if(!p) return;
   const f = (p.filer||[]).find(x=>x.id===fid); if(!f || (!f.folderLink && !f.externMapp)) return;
@@ -4276,7 +4334,7 @@ startSteg("l\u00e4ser lokalt minne\u2026");
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v33.0 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v33.1 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
