@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v30.3</title>
+<title>Projektregister v30.4</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 30.3</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 30.4</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 30.3 – SharePoint-läget: namnrutan kommer alltid fram – öppna filen i SharePoint (inte nerladdad kopia)</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 30.4 – egen namndialog (fungerar även i SharePoints inbäddade ruta) + diagnostikruta</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -678,14 +678,49 @@ async function spFlyttaFil(fran, till){
   const r = await fetch(url, {method:"POST", credentials:"same-origin", headers:{"Accept":"application/json;odata=nometadata","X-RequestDigest":d}});
   if(!r.ok) throw Error("flytten misslyckades (" + r.status + ")");
 }
+function namnDialogWebb(cb){
+  const bg = document.createElement("div");
+  bg.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99999;display:flex;align-items:center;justify-content:center";
+  bg.innerHTML = '<div style="background:#fff;border-radius:12px;padding:20px;width:min(400px,90vw);box-shadow:0 8px 30px rgba(0,0,0,.3)">' +
+    '<h3 style="margin:0 0 8px">Ditt namn</h3>' +
+    '<p style="font-size:.85rem;color:#555;margin:0 0 10px">Skriv ditt namn – används för din egen datafil på SharePoint.</p>' +
+    '<input id="namnInpWebb" style="width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;font:inherit" placeholder="För- och efternamn">' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button id="namnOkWebb" style="background:#54783c;color:#fff;border:none;border-radius:8px;padding:9px 18px;cursor:pointer;font:inherit">Fortsätt</button></div></div>';
+  document.body.appendChild(bg);
+  const inp = bg.querySelector("#namnInpWebb");
+  setTimeout(()=>{ try{ inp.focus(); }catch(e){} }, 50);
+  bg.querySelector("#namnOkWebb").onclick = ()=>{ const v = (inp.value||"").trim(); bg.remove(); cb(v); };
+}
+async function webbDiag(){
+  try{
+    let status = "OK", nData = 0;
+    try{
+      const f = spRegFolder();
+      const res = await spJson(location.origin + "/_api/web/GetFolderByServerRelativeUrl(@f)/Files?@f='" + encodeURIComponent(f) + "'&$select=Name");
+      nData = (res.value||[]).filter(x=>/^projektdata-.*\.json$/i.test(x.Name)).length;
+    }catch(e){ status = String(e.message||e); }
+    let html = '<div id="webbDiag" style="position:fixed;top:8px;left:8px;z-index:99998;background:#fff;border:2px solid #b91c1c;border-radius:10px;padding:10px 14px;font-size:.82rem;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:560px">';
+    html += '<b>🩺 DIAGNOSTIK – ta bild på denna ruta och skicka</b>';
+    html += '<div style="font-family:monospace;word-break:break-all">Adress: ' + esc(String(location.href||"").slice(0,150)) + '</div>';
+    html += '<div>Registermapp: ' + esc(spRegFolder()) + '</div>';
+    html += '<div>SharePoint-läsning: ' + (status==="ok"? status : "FEL: " + esc(status)) + " · hittade " + nData + " projektdata-filer</div>";
+    if(status !== "ok"){
+      html += '<div style="margin-top:6px">Appen kan inte läsa SharePoint från den här rutan. Prova knappen – den öppnar appen i en egen flik där allt fungerar:</div>';
+      html += '<button onclick="window.open(location.href, &quot;_blank&quot;)" style="margin-top:4px;background:#54783c;color:#fff;border:none;border-radius:8px;padding:8px 14px;cursor:pointer">📄 Öppna i egen flik</button>';
+    }
+    html += '</div>';
+    const gammal = document.getElementById("webbDiag"); if(gammal) gammal.remove();
+    document.body.insertAdjacentHTML("afterbegin", html);
+  }catch(e){ try{ toast("Diagnosfel: " + (e.message||e)); }catch(e2){} }
+}
 async function webbStart(){
   try{ spRegFolderV = await spRegFolderHitta(); }catch(e){}
   let namn = "";
   try{ namn = localStorage.getItem("va_reg_user") || ""; }catch(e){}
-  if(!namn) namn = getUser();
   if(!namn){
-    const n2 = (prompt("Ditt namn (anv\u00e4nds f\u00f6r din egen datafil p\u00e5 SharePoint):","")||"").trim();
-    if(n2){ namn = n2; try{ localStorage.setItem("va_reg_user", namn); }catch(e){} }
+    /* v30.4: prompt() är blockerad i SharePoints inbäddade ruta - egen dialog */
+    await new Promise((klar)=>{ namnDialogWebb((v)=>{ namn = v; klar(); }); });
+    if(namn){ try{ localStorage.setItem("va_reg_user", namn); }catch(e){} }
   }
   if(!namn){ toast("\u26a0 Skriv ditt namn f\u00f6r att skapa din datafil."); return false; }
   webbMode = true;
@@ -695,6 +730,7 @@ async function webbStart(){
   sharedUI();
   await webRefresh(true);
   await webWrite(true);
+  if(!(data.projects||[]).length){ try{ await webbDiag(); }catch(e){} }
   toast("\ud83d\udd17 SharePoint-l\u00e4ge \u2013 allt synkar direkt, ingen mapp beh\u00f6vs.");
   return true;
 }
@@ -4098,7 +4134,7 @@ try{
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v30.3 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v30.4 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
