@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v31.2</title>
+<title>Projektregister v32.0</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 31.2</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 32.0</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 31.2 – frys-skyddet komplett: tidsvakt, ingen dold rekursion, felrutan vid mapp-läsning fixad</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 32.0 – MAPP-LÄSNINGEN BYTER VÄG: fil-protokollet i stället för filläs-API:t – cmd-testet bevisade att filläs-API:t var frystriggern</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2862,22 +2862,40 @@ async function mappAntalUppdatera(){
     const span = $("mappCnt-" + f.id);
     if(!span) continue;
     try{
-      const dh = await resolveDir(f.mapp);
-      /* v31.0 FRYS-SKYDD: bara AKTUELL NIVA (ingen rekursion), ENBART namn,
-         tidsvakt 5 s och tak 600 poster - inga djuplasningar i bakgrunden */
-      let n = 0, antal = 0, klar = false;
-      const startTid = Date.now();
-      const vakt = setTimeout(()=>{ klar = true; }, 5000);
-      for await (const e of dh.values()){
-        n++;
-        if(klar || n > 600){ klar = true; break; }
-        if(n % 50 === 0){ await new Promise(r=>setTimeout(r, 0)); if(Date.now() - startTid > 5000){ klar = true; break; } }
-        if(e.kind === "file" && !/^projektdata.*\.json$/i.test(e.name)) antal++;
-      }
-      clearTimeout(vakt);
-      span.textContent = "(" + antal + (klar? "+" : "") + " filer)";
+      /* v32.0 FRYSFIX: antalet raknas via fil-protokollet – ingen upprakning genom filläs-API:t */
+      const relSok = String(f.mapp||"").replace(/^\/+|\/+$/g, "");
+      const absSok = appBaseDir() + (relSok? "' + BS + BS + '" + relSok.split("/").filter(Boolean).join("' + BS + BS + '") : "");
+      const poster = await lasMappViaFetch(absSok);
+      let antal = 0;
+      poster.forEach(x=>{ if(!x.arMapp && !/^projektdata.*\.json$/i.test(x.namn)) antal++; });
+      span.textContent = "(" + antal + " filer)";
     }catch(e){}
   }
+}
+function fileDirUrl(absSokvag){
+  const delar = String(absSokvag||"").split("\\").filter(Boolean);
+  return "file:///" + delar.map(x=>encodeURIComponent(x).replace(/%3A/gi, ":")).join("/") + "/";
+}
+/* v32.0 FRYSFIX: mapp-lasning via webblasarens fil-protokoll (fetch file://) i stallet for
+   fillas-API:t. Cmd-testet visade att det ar fillas-API:ts upprakning som laser OneDrive-drivrutinen
+   pa de berorda maskinerna - fil-protokollet (som appen anvande i alla tidigare versioner) har aldrig gjort det. */
+async function lasMappViaFetch(absSokvag){
+  const r = await fetch(fileDirUrl(absSokvag), {cache: "no-store"});
+  if(!r.ok) throw Error("mappen kunde inte l\u00e4sas (" + r.status + ")");
+  const html = await r.text();
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const poster = [];
+  doc.querySelectorAll("a[href]").forEach(a=>{
+    let href = a.getAttribute("href") || "";
+    if(!href || href === "../" || href === ".." + "/" || href.indexOf("?") === 0) return;
+    let namn = href.replace(/\/$/, "");
+    try{ namn = decodeURIComponent(namn); }catch(e){}
+    if(!namn || namn === "..") return;
+    if(/[?#]/.test(namn)) namn = namn.split(/[?#]/)[0];
+    if(!namn) return;
+    poster.push({namn: namn, arMapp: /\/$/.test(href)});
+  });
+  return poster;
 }
 async function toggleFolderFiles(fid, tvinga){
   const p = getDetail(); if(!p) return;
@@ -2924,9 +2942,20 @@ async function toggleFolderFiles(fid, tvinga){
       dh = projMappHandles[f.id];
       for(const part of cur.split("/").filter(Boolean)){ dh = await dh.getDirectoryHandle(part); }
     } else {
-      dh = await resolveDir(cur? (f.mapp + "/" + cur) : f.mapp);
+      /* v32.0 FRYSFIX: mappl\u00e4nkar l\u00e4ses via fil-protokollet – inte fill\u00e4s-API:t */
+      const relSok = ((f.mapp? f.mapp + (cur? "/" + cur : "") : (cur||""))).replace(/^\/+|\/+$/g, "");
+      const absSok = appBaseDir() + (relSok? "\\" + relSok.split("/").filter(Boolean).join("\\") : "");
+      const posterF = await lasMappViaFetch(absSok);
+      posterF.forEach(x=>{
+        if(/^projektdata.*\.json$/i.test(x.namn)) return;
+        if(x.arMapp) dirt.push({path: bas + x.namn, namn: x.namn});
+        else it.push({path: bas + x.namn, namn: x.namn, filnamn: x.namn, storlek: null, sist: null});
+      });
+      lasta = it.length + dirt.length;
+
     }
     /* Bara AKUELL NIVA las (ingen rekursion) - ett klick pa "Visa filer" oppnar bara en mapp, inte hela tradet */
+    if(dh){
     let lasAvbruten = false;
     const lasStart = Date.now();
     async function ga(node, pref){
@@ -2949,6 +2978,7 @@ async function toggleFolderFiles(fid, tvinga){
     }
     await ga(dh, "");
     if(lasAvbruten) toast("\u26a0 L\u00e4sningen avbr\u00f6ts \u2013 mappen \u00e4r stor eller online-only i OneDrive. Tryck \u21bb f\u00f6r att f\u00f6rs\u00f6ka l\u00e4sa f\u00e4rre filer \u00e4n en g\u00e5ng till, eller \u00f6ppna mappen i Utforskaren en stund och tryck sedan \u21bb.");
+    }
     }
     if(totalt > 2500) toast("\u26a0 Mappen \u00e4r mycket stor \u2013 listan \u00e4r begr\u00e4nsad till de f\u00f6rsta posterna.");
     it.forEach((x,ix)=>{ x._ix = ix; if(f.externMapp) x.ext = fid; });
@@ -4239,7 +4269,7 @@ startSteg("l\u00e4ser lokalt minne\u2026");
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v31.2 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v32.0 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
