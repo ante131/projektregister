@@ -2988,11 +2988,13 @@ async function autoFilistaTick(forcerad){
         if(dh) break;
       }
       if(!dh){ if(!missar.includes(mappNamn)) missar.push(mappNamn); continue; }
+      let rotNamn = mappNamn;
+      try{ if(dh.name) rotNamn = dh.name; }catch(e){}
       const ut = await autoKatalog(dh, "", 0);
       if(ut === null){ if(!missar.includes(mappNamn)) missar.push(mappNamn); continue; }
       const ny = JSON.stringify(ut);
       const gammal = p.filista? JSON.stringify(p.filista.filer||[]) : "";
-      if(ny !== gammal){ p.filista = { t: Date.now(), filer: ut }; markP(p); }
+      if(ny !== gammal || (p.filista||{}).rot !== rotNamn){ p.filista = { t: Date.now(), rot: rotNamn, filer: ut }; markP(p); }
       lasnaNamn.push((p.namn||mappNamn) + ": " + ut.length + " filer");
     }
     try{ saveAll(); }catch(e){}
@@ -3041,7 +3043,7 @@ function uppdateraFilista(ev){
       if(!under || /(^|\/)projektfiler(\/|$)/i.test(under) || /^projektdata.*\.json$/i.test(under.split("/").pop())) continue;
       ut.push({p: under, s: fl.size||0, d: fl.lastModified? new Date(fl.lastModified).toISOString().slice(0,10) : ""});
     }
-    enkelt.filista = { t: Date.now(), filer: ut };
+    enkelt.filista = { t: Date.now(), rot: (enkelt.namn||root), filer: ut };
     markP(enkelt);
     renderFiler(enkelt);
     try{ saveAll(); }catch(e){}
@@ -3070,7 +3072,7 @@ function uppdateraFilista(ev){
   if(!ids.length){ toast("\u26a0 Hittade inga projektmappar i valet \u2013 v\u00e4lj en projektmapp eller huvudmappen som inneh\u00e5ller dem."); ev.target.value = ""; return; }
   for(const id of ids){
     const p = proj.find(x=>x.id===id);
-    p.filista = { t: Date.now(), filer: perProj[id] };
+    p.filista = { t: Date.now(), rot: mappNamn(p), filer: perProj[id] };
     markP(p);
   }
   const cur = getDetail(); if(cur) renderFiler(cur);
