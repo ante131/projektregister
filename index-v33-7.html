@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v33.6</title>
+<title>Projektregister v33.7</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 33.6</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 33.7</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 33.6 – Word/Excel/PowerPoint-filer i filkatalogen öppnas direkt i sina program</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 33.7 – välj huvudmappen en gång så uppdateras ALLA projekts filkataloger samtidigt</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2911,22 +2911,53 @@ function oppnaMappUtforskare(fid){
 function uppdateraFilista(ev){
   const fils = ev.target && ev.target.files? ev.target.files : [];
   if(!fils || !fils.length){ return; }
-  const p = getDetail(); if(!p) return;
-  const ut = [];
-  for(const fl of fils){
-    const rel = String(fl.webkitRelativePath||fl.name||"");
-    const d = rel.split("/");
-    d.shift(); /* rotmappens namn bort */
-    const under = d.join("/");
-    if(!under || /(^|\/)projektfiler(\/|$)/i.test(under)) continue;
-    ut.push({p: under, s: fl.size||0, d: fl.lastModified? new Date(fl.lastModified).toISOString().slice(0,10) : ""});
+  const root = String((fils[0] && fils[0].webkitRelativePath)||"").split("/")[0] || "";
+  const proj = data.projects || [];
+  const mappNamn = (p)=>{ const f = (p.filer||[]).find(x=>x.folderLink && x.mapp); return f? f.mapp.split("/").filter(Boolean).pop() : null; };
+  const enkelt = proj.find(p=> mappNamn(p) === root);
+  if(enkelt){
+    const ut = [];
+    for(const fl of fils){
+      const d = String(fl.webkitRelativePath||"").split("/"); d.shift();
+      const under = d.join("/");
+      if(!under || /(^|\/)projektfiler(\/|$)/i.test(under) || /^projektdata.*\.json$/i.test(under.split("/").pop())) continue;
+      ut.push({p: under, s: fl.size||0, d: fl.lastModified? new Date(fl.lastModified).toISOString().slice(0,10) : ""});
+    }
+    enkelt.filista = { t: Date.now(), filer: ut };
+    markP(enkelt);
+    renderFiler(enkelt);
+    try{ saveAll(); }catch(e){}
+    toast("\ud83d\udce5 Katalogen uppdaterad f\u00f6r " + (enkelt.namn||root) + ": " + ut.length + " filer.");
+    ev.target.value = "";
+    return;
   }
-  p.filista = { t: Date.now(), filer: ut };
-  markP(p);
-  renderFiler(p); /* visa direkt \u2013 sparfel ska aldrig stoppa visningen */
-  try{ saveAll(); }
-  catch(e){ toast("\u26a0 Katalogen visas men kunde inte sparas till mappen: " + (e.message||e)); }
-  toast("\ud83d\udce5 Filkatalogen uppdaterad: " + ut.length + " filer sparade i projektet \u2013 syns f\u00f6r alla direkt.");
+  /* valdes en överordnad mapp: fördela filerna på ALLA projekt med mapplänk */
+  const perProj = {};
+  for(const fl of fils){
+    const parts = String(fl.webkitRelativePath||"").split("/").filter(Boolean);
+    parts.shift(); /* rot */
+    if(!parts.length || /^projektdata.*\.json$/i.test(parts[parts.length-1])) continue;
+    let traff = null, skjut = 0;
+    for(const p of proj){
+      const mn = mappNamn(p); if(!mn) continue;
+      const idx = parts.indexOf(mn);
+      if(idx >= 0 && idx < parts.length-1){ traff = p; skjut = idx; break; }
+    }
+    if(!traff) continue;
+    const under = parts.slice(skjut+1).join("/");
+    if(!under || /(^|\/)projektfiler(\/|$)/i.test(under)) continue;
+    (perProj[traff.id] = perProj[traff.id] || []).push({p: under, s: fl.size||0, d: fl.lastModified? new Date(fl.lastModified).toISOString().slice(0,10) : ""});
+  }
+  const ids = Object.keys(perProj);
+  if(!ids.length){ toast("\u26a0 Hittade inga projektmappar i valet \u2013 v\u00e4lj en projektmapp eller huvudmappen som inneh\u00e5ller dem."); ev.target.value = ""; return; }
+  for(const id of ids){
+    const p = proj.find(x=>x.id===id);
+    p.filista = { t: Date.now(), filer: perProj[id] };
+    markP(p);
+  }
+  const cur = getDetail(); if(cur) renderFiler(cur);
+  try{ saveAll(); }catch(e){}
+  toast("\ud83d\udce5 Uppdaterade kataloger f\u00f6r " + ids.length + " projekt.");
   ev.target.value = "";
 }
 function filistaRad(p, i, x){
@@ -2975,7 +3006,8 @@ function oppnaFilistaFil(pid, ix){
     if(filUrl && arOfficeFil(namn)){
       /* v33.6: Office-filer oppnas i Word/Excel/PowerPoint via Office-protokollet */
       const prot = /\.(xlsx?|xlsm|csv)$/i.test(namn)? "ms-excel" : /\.pptx?$/i.test(namn)? "ms-powerpoint" : "ms-word";
-      window.location.href = prot + ":ofe|u|" + filUrl;
+      const rawUrl = "file:///" + abs.split("\\").filter(Boolean).map(seg=>seg.replace(/ /g,"%20").replace(/#/g,"%23").replace(/\?/g,"%3F")).join("/");
+      window.location.href = prot + ":ofe|u|" + rawUrl;
       toast("\ud83d\udcc4 \u00d6ppnar " + namn + " i " + (prot === "ms-word"? "Word" : prot === "ms-excel"? "Excel" : "PowerPoint") + ".");
       return;
     }
@@ -4364,7 +4396,7 @@ startSteg("l\u00e4ser lokalt minne\u2026");
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v33.6 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v33.7 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
