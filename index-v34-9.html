@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v34.8</title>
+<title>Projektregister v34.9</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 34.8</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 34.9</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 34.8 – Auto-lista listar via filhandtag (fetch var blockerad): välj 06. VA-PROJEKT en gång vid aktivering</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 34.9 – sokvagstolerans (rot-prefix) + tydlig rapport efter varje uppdatering</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2964,9 +2964,14 @@ async function autoFilistaTick(forcerad){
       if(!f) continue;
       const delar = String(f.mapp||"").split("/").filter(Boolean);
       if(!delar.length) continue;
-      let dh = dir, ok = true;
-      for(const part of delar){
-        try{ dh = await dh.getDirectoryHandle(part); }catch(e){ ok = false; break; }
+      let dh = null, ok = false;
+      /* v34.9: prova hela sokvagen och dess suffix (talar om kopplingen innehaller rot-namnet) */
+      for(let start = 0; start < delar.length && !ok; start++){
+        try{
+          let d2 = dir;
+          for(let i = start; i < delar.length; i++){ d2 = await d2.getDirectoryHandle(delar[i]); }
+          dh = d2; ok = true;
+        }catch(e){}
       }
       const mappNamn = delar[delar.length-1];
       if(!ok){ if(!missar.includes(mappNamn)) missar.push(mappNamn); continue; }
@@ -2978,11 +2983,13 @@ async function autoFilistaTick(forcerad){
     }
     try{ saveAll(); }catch(e){}
     const cur = getDetail(); if(cur) renderFiler(cur);
-    if(missar.length){
-      toast("\u2139 " + missar.length + " mapp" + (missar.length===1?"":"ar") + " kunde inte l\u00e4sas (ny/online hos OneDrive?) \u2013 \u00f6ppna i Utforskaren en g\u00e5ng: " + missar.slice(0,4).join(", ") + (missar.length>4? " m.fl." : ""));
-    } else if(forcerad){
-      toast("\u26a1 Katalogerna uppdaterade.");
-    }
+    /* v34.9: tydlig rapport - rot, lasna projekt med antal, misslyckade */
+    let rotNamn = "?";
+    try{ rotNamn = dir.name || "?"; }catch(e){}
+    const lasna = (data.projects||[]).filter(x=>x.filista && x.filista.filer && x.filista.filer.length && (x.filista.t||0) > (Date.now() - 120000)).map(x=> x.namn + ": " + (x.filista.filer.length) + " filer");
+    let rapp = "Auto-lista \u2013 rot: " + rotNamn + " \u00b7 " + (lasna.length? lasna.join(", ") : "0 projekt med mappl\u00e4nk l\u00e4stes");
+    if(missar.length) rapp += " \u00b7 MISSLYCKADES: " + missar.slice(0,5).join(", ");
+    toast(rapp);
   }catch(e){ /* tyst - nasta tick forsoker igen */ }
   autoFilistaPagar = false;
 }
@@ -4563,7 +4570,7 @@ startSteg("l\u00e4ser lokalt minne\u2026");
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v34.8 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v34.9 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
