@@ -2916,6 +2916,14 @@ function oppnaMappUtforskare(fid){
 let autoFilistaPagar = false;
 function arAutoFilistaPa(){ return !webbMode && /^file:/i.test(location.protocol||""); }
 function autoFilistaAktiv(){ try{ return localStorage.getItem("va_reg_autoFilista") === "1"; }catch(e){ return false; } }
+function uppdateraFilistaKnapp(){
+  if(autoFilistaAktiv()){
+    toast("\u26a1 Uppdaterar fillistorna nu \u2013 inget mappval beh\u00f6vs.");
+    try{ autoFilistaTick(); }catch(e){}
+  } else {
+    $("filistaInput").click();
+  }
+}
 function autoFilistaVaxla(){
   const p = !autoFilistaAktiv();
   try{ localStorage.setItem("va_reg_autoFilista", p? "1":"0"); }catch(e){}
