@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v33.2</title>
+<title>Projektregister v33.3</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 33.2</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 33.3</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 33.2 – filkatalogen visas alltid direkt (sparfel stoppar ej visningen)</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 33.3 – filkatalogens filer öppnas via filhandtag (appens beprövade väg)</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -2952,17 +2952,22 @@ function oppnaFilistaFil(pid, ix){
   const f = (p.filer||[]).find(x=>x.folderLink && x.mapp);
   if(!f || !p.filista || !p.filista.filer[ix]){ toast("\u26a0 Koppla projektmappen f\u00f6rst \u2013 d\u00e5 kan filerna \u00f6ppnas h\u00e4rifr\u00e5n."); return; }
   const rel = p.filista.filer[ix].p;
-  const abs = appBaseDir() + "\\" + f.mapp.split("/").filter(Boolean).join("\\") + "\\" + rel.split("/").filter(Boolean).join("\\");
-  const url = "file:///" + abs.split("\\").filter(Boolean).map(seg=>encodeURIComponent(seg)).join("/");
-  fetch(url).then(r=>{ if(!r.ok) throw Error("HTTP " + r.status); return r.blob(); })
-    .then(b=>{
-      const u = URL.createObjectURL(b);
-      const namn = rel.split("/").pop();
-      if(/\.(pdf|png|jpe?g|gif|bmp|webp|svg|txt|md)$/i.test(namn)) window.open(u, "_blank");
-      else{ const a = document.createElement("a"); a.href = u; a.download = namn; a.click(); toast("\u2913\ufe0f Laddar ner: " + namn + " \u2013 \u00f6ppna den fr\u00e5n nedladdningarna."); }
-      setTimeout(()=>URL.revokeObjectURL(u), 60000);
-    })
-    .catch(e=>toast("\u26a0 Filen kunde inte \u00f6ppnas: " + (e.message||e)));
+  const namn = rel.split("/").pop();
+  const delar = f.mapp.split("/").filter(Boolean).concat(rel.split("/").filter(Boolean));
+  (async ()=>{
+    if(!sharedDir){ toast("\u26a0 Anslut den gemensamma mappen (\ud83d\udcc1) f\u00f6rst."); return; }
+    try{
+      /* bevisad saker vag: enskild fil via filhandtag (samma som klickade filer alltid anvant) */
+      let dh = sharedDir;
+      for(let i=0;i<delar.length-1;i++){ dh = await dh.getDirectoryHandle(delar[i]); }
+      const fh = await dh.getFileHandle(delar[delar.length-1]);
+      const file = await fh.getFile();
+      const url = URL.createObjectURL(file);
+      window.open(url, "_blank");
+      toast("\ud83d\udcc4 \u00d6ppnar " + namn + ".");
+      setTimeout(()=>URL.revokeObjectURL(url), 120000);
+    }catch(e){ toast("\u26a0 Filen kunde inte \u00f6ppnas \u2013 den kanske inte synkats till din dator \u00e4n: " + (e.message||e)); }
+  })();
 }
 
 async function toggleFolderFiles(fid, tvinga){
@@ -4337,7 +4342,7 @@ startSteg("l\u00e4ser lokalt minne\u2026");
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v33.2 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v33.3 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
