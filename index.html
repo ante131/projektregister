@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v34.15</title>
+<title>Projektregister v35.0</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 34.15</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 35.0</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 34.15 – ALL listning i appen avstängd (frys-säker per definition): uppdatering enbart via Windows säkra dialog</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 35.0 – automatisk filkatalog via Power Automate: appen läser flödets filkatalog.txt (EN filläsning, frysäker) vid varje datasynk</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -1325,6 +1325,7 @@ async function refreshFromShared(quiet){
       if(!quiet) toast("\ud83d\udd04 H\u00e4mtat fr\u00e5n kollegors filer: " + addedTot + " nya, " + updTot + " uppdaterade projekt.");
     }
     updateSharedStatus();
+    await lasFilkatalog();
   }catch(e){}
 }
 /* IndexedDB \u2013 kom ihg den anslutna mappen mellan oppningar */
@@ -2986,6 +2987,57 @@ function uppdateraFilistaKnapp(){
   /* v34.15: alltid Windows dialog – den enda bevisat säkra listningen */
   $("filistaInput").click();
 }
+async function lasFilkatalog(){
+  /* v35.0: las Power Automate-flodets katalogfil filkatalog.txt i registermappen.
+     EN fillasning per synk = bevisat saker; ingen mapp-listning, ingen frysrisk. */
+  if(webbMode || !sharedDir) return;
+  try{
+    const fh = await sharedDir.getFileHandle("filkatalog.txt");
+    const f = await fh.getFile();
+    if(!f.size) return;
+    const text = await f.text();
+    if(!text || !text.trim()) return;
+    if(window._filkatalogSenast === text) return; /* oforandrad - hoppa over */
+    window._filkatalogSenast = text;
+    const proj = data.projects || [];
+    const mappNamn = (p)=>{ const fl = (p.filer||[]).find(x=>x.folderLink && x.mapp); return fl? fl.mapp.split("/").filter(Boolean).pop() : null; };
+    const perProj = {};
+    for(let rad of text.split(/\r?\n/)){
+      rad = rad.trim();
+      if(!rad || rad.charAt(0) === "#") continue; /* # = kommentarrad fran flodet */
+      const del = rad.split("|");
+      const sokvag = (del[0]||"").replace(/\\/g, "/").trim();
+      const dt = (del[1]||"").trim();
+      const sz = parseInt((del[2]||"").replace(/\D/g,""), 10) || 0;
+      const parts = sokvag.split("/").filter(Boolean);
+      if(!parts.length) continue;
+      if(/^projektdata.*\.json$/i.test(parts[parts.length-1])) continue;
+      let traff = null, skjut = 0;
+      for(const p of proj){
+        const mn = mappNamn(p); if(!mn) continue;
+        const idx = parts.indexOf(mn);
+        if(idx >= 0 && idx < parts.length-1){ traff = p; skjut = idx; break; }
+      }
+      if(!traff) continue;
+      const under = parts.slice(skjut+1).join("/");
+      if(!under || /(^|\/)projektfiler(\/|$)/i.test(under)) continue;
+      (perProj[traff.id] = perProj[traff.id] || []).push({p: under, s: sz, d: dt});
+    }
+    const ids = Object.keys(perProj);
+    if(!ids.length) return;
+    let n = 0;
+    for(const id of ids){
+      const p = proj.find(x=>x.id===id);
+      if(!p) continue;
+      p.filista = { t: Date.now(), rot: mappNamn(p), filer: perProj[id] };
+      markP(p); n++;
+    }
+    persist(); render();
+    if(currentDetail) openDetail(currentDetail);
+    toast("📥 Automatisk filkatalog hämtad från Power Automate: " + n + " projekt uppdaterade.");
+  }catch(e){}
+}
+
 function uppdateraFilista(ev){
   const fils = ev.target && ev.target.files? ev.target.files : [];
   if(!fils || !fils.length){ return; }
@@ -4338,7 +4390,7 @@ startSteg("l\u00e4ser lokalt minne\u2026");
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v34.15 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v35.0 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);

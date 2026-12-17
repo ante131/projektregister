@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projektregister v33.2</title>
+<title>Projektregister v35.0</title>
 <style>
 :root{
   --bg:#f4f7f1; --card:#ffffff; --border:#dde6d5; --text:#2f332b; --muted:#68735f;
@@ -242,7 +242,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
     <span style="margin-left:12px;line-height:1.15;font-weight:800;letter-spacing:.16em;font-size:.78rem;color:#fff">UPPVIDINGE<br>KOMMUN</span>
     <div>
       <h1>Projektregister</h1>
-      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 33.2</b></div>
+      <div class="sub">Uppvidinge kommun &nbsp;&middot;&nbsp; VA &middot; Gata Park &middot; Fastighet &middot; &Ouml;vergripande &nbsp;|&nbsp; <b>Version 35.0</b></div>
     </div>
   </div>
   <div class="actions">
@@ -331,7 +331,7 @@ footer.app{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted)
 </main>
 
 <footer class="app">
-  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 33.2 – filkatalogen visas alltid direkt (sparfel stoppar ej visningen)</span><br>
+  <span style="display:inline-block;padding:2px 10px;border:1px solid var(--muted);border-radius:999px;font-size:.72rem;margin-bottom:6px">Version 35.0 – automatisk filkatalog via Power Automate: appen läser flödets filkatalog.txt (EN filläsning, frysäker) vid varje datasynk</span><br>
   <div style="max-width:1100px;margin:6px auto 0;text-align:left;font-size:.78rem;line-height:1.5;color:var(--muted)">
   <b style="color:#2f332b">Hur din information hanteras:</b><br>
   • <b>Ingen server, ingen tredjepart.</b> Appen är en enda HTML-fil som körs helt i din webbläsare. Den skickar ingenting utåt – ingen statistik, inga molntjänster, inga cookies. Fungerar därför offline.<br>
@@ -1325,6 +1325,7 @@ async function refreshFromShared(quiet){
       if(!quiet) toast("\ud83d\udd04 H\u00e4mtat fr\u00e5n kollegors filer: " + addedTot + " nya, " + updTot + " uppdaterade projekt.");
     }
     updateSharedStatus();
+    await lasFilkatalog();
   }catch(e){}
 }
 /* IndexedDB \u2013 kom ihg den anslutna mappen mellan oppningar */
@@ -2118,10 +2119,9 @@ function renderFiler(p){
         <button class="btn-sm secondary" onclick="linkInFolderForm()">📂 Länka fil i mappen</button>
         <button class="btn-sm secondary" onclick="angeSpBas()" title="Ange eller ändra webbadressen till projekt-mappen i SharePoint – behövs för att öppna Word-filer">🔗 SharePoint-länk</button>
         <button class="btn-sm secondary" onclick="skapaProjektMapp()" title="Skapar en undermapp i den gemensamma mappen och länkar den till projektet – allt du och kollegorna lägger där syns på projektet">&#128193; Ny projektmapp</button>
-        <button class="btn-sm secondary" onclick="linkExternalFolder()" title="Välj en mapp var som helst på datorn – t.ex. en annan SharePoint-plats som projektmapp">🌐 Länka projektmapp (annan plats)</button>
-        <button class="btn-sm" onclick="m2File()">📎 Bifoga fil(er)</button>
-        <button class="btn-sm secondary" title="Välj projektmappen i dialogen – appen sparar filnamnen (inte filerna) och visar dem här" onclick="$('filistaInput').click()">📥 Uppdatera fillista</button>
-        <input type="file" id="filistaInput" style="display:none" webkitdirectory multiple onchange="uppdateraFilista(event)">
+                <button class="btn-sm" onclick="m2File()">📎 Bifoga fil(er)</button>
+        <button class="btn-sm secondary" title="Välj projektmappen i dialogen – appen sparar filnamnen (inte filerna) och visar dem här" onclick="uppdateraFilistaKnapp()">📥 Uppdatera fillista</button>
+                <input type="file" id="filistaInput" style="display:none" webkitdirectory multiple onchange="uppdateraFilista(event)">
       </div></div>
     <div class="body">
     <div id="filerDrop" ondragover="filerDragOver(event)" ondragleave="filerDragUt(event)" ondrop="filerDroppa(event)" style="border:2px dashed var(--border);border-radius:12px;padding:14px;text-align:center;color:var(--muted);font-size:.85rem;margin-bottom:12px;background:#f2f7ee">\ud83d\udce6 <b>Dra och sl\u00e4pp filer h\u00e4r</b> \u2013 de sparas som kopior i projektets mapp och syns f\u00f6r alla (max ' + Math.round(MAX_FIL_MAPP/(1024*1024)) + ' MB/st)</div>
@@ -2908,30 +2908,191 @@ function oppnaMappUtforskare(fid){
 }
 /* v33.1 FILKATALOG: listningen sker i Windows mapp-dialog (OS-sidan), appen sparar endast
    namn/storlek/datum i projektdata. Visning + öppning i appen = enskilda filer = fryssäkert. */
+/* v34.11 AUTOMATISK FILLISTEFÖRING via filhandtag: användaren väljer antingen
+   en enskild projektmapp (per projekt) ELLER huvudmappen (täcker alla) –
+   och kan lägga till flera mappar. Appen minns dem alla; "Tillåt" en gång
+   per appstart som vanligt. Oläsbara mappar hoppas över och rapporteras. */
+let autoFilistaPagar = false;
+let autoDirHandles = null;
+function arAutoFilistaPa(){ return !webbMode && /^file:/i.test(location.protocol||""); }
+function autoFilistaAktiv(){ try{ return localStorage.getItem("va_reg_autoFilista") === "1"; }catch(e){ return false; } }
+async function autoDirHamta(){
+  if(autoDirHandles) return autoDirHandles;
+  let list = [];
+  try{ list = (await idbGet("autoDirHandles")) || []; }catch(e){}
+  if(!list.length){ try{ const g = await idbGet("autoDirHandle"); if(g) list = [g]; }catch(e){} }
+  autoDirHandles = list.filter(Boolean);
+  return autoDirHandles;
+}
+async function autoFilistaVaxla(){
+  const pa = !autoFilistaAktiv();
+  if(pa){
+    if(!canFS){ toast("\u26a0 Din webbl\u00e4sare saknar st\u00f6d f\u00f6r detta. Anv\u00e4nd Chrome/Edge med er genv\u00e4g."); return; }
+    try{
+      toast("V\u00e4lj en projektmapp ELLER huvudmappen 06. VA-PROJEKT (täcker alla projekt). Du kan lägga till fler mappar senare genom att sl\u00e5 Auto-lista av och p\u00e5.");
+      let dir = null;
+      const start = (await autoDirHamta())[0] || sharedDir || null;
+      try{ dir = await showDirectoryPicker({ mode: "readwrite", startIn: start }); }
+      catch(ePick){ dir = await showDirectoryPicker({ mode: "readwrite" }); }
+      const list = await autoDirHamta();
+      let finns = false;
+      for(const r of list){ try{ if(r.name === dir.name) finns = true; }catch(e){} }
+      if(!finns) list.push(dir);
+      await idbSet("autoDirHandles", list);
+      autoDirHandles = list;
+      try{ localStorage.setItem("va_reg_autoFilista", "1"); }catch(e){}
+      toast("\u26a1 Auto-lista P\u00c5 \u2013 " + list.length + " mapp" + (list.length===1?"":"ar") + " sparad" + (list.length===1?"":"e") + ".");
+      await autoFilistaTick(true);
+    }catch(e){
+      toast("\u26a0 Ingen mapp valdes \u2013 inget \u00e4ndrat.");
+    }
+  } else {
+    try{ localStorage.setItem("va_reg_autoFilista", "0"); }catch(e){}
+    toast("Automatisk fillistef\u00f6ring av (sparade mappar finns kvar tills du sl\u00e5r p\u00e5 och v\u00e4ljer igen).");
+  }
+  const b2 = $("autoFilistaBtn"); if(b2){ const p = autoFilistaAktiv(); b2.textContent = (p? "\u26a1" : "\u2139") + " Auto-lista: " + (p? "P\u00c5" : "AV"); }
+}
+async function autoFilistaTick(forcerad){
+  /* v34.15: automatisk listning i appen AR AVSTANGD FOR GOTT.
+     Enda bevisat sakra listning = Windows mapp-dialog (Ut explore-listning via filhandtag
+     kan lasa OneDrive-drivrutinen pa moln-mappar pa dessa maskiner, aven med skydd).
+     Anvand knappen Uppdatera fillista (dialogen). */
+  toast("Automatisk listning \u00e4r avst\u00e4ngd \u2013 tryck \ud83d\udce5 Uppdatera fillista s\u00e5 \u00f6ppnas Windows s\u00e4kra dialog.");
+}
+async function autoKatalog(dh, pref, djup){ return []; }
+async function autoKatalog(dh, pref, djup){
+  if(djup > 4) return [];
+  const start = Date.now();
+  const ut = [];
+  try{
+    for await (const e of dh.values()){
+      if(Date.now() - start > 10000) break;
+      if(e.kind === "directory"){
+        const res = await autoKatalog(e, pref? pref + "/" + e.name : e.name, djup + 1);
+        if(res) for(const y of res) ut.push(y);
+        if(ut.length > 800) break;
+      } else {
+        const namn = pref? pref + "/" + e.name : e.name;
+        if(/^projektdata.*\.json$/i.test(e.name)) continue;
+        let s = 0, d = "";
+        try{ const fil = await e.getFile(); s = fil.size||0; d = fil.lastModified? new Date(fil.lastModified).toISOString().slice(0,10) : ""; }catch(e2){}
+        ut.push({p: namn, s: s, d: d});
+      }
+    }
+  }catch(e){ return null; }
+  return ut;
+}
+
+function uppdateraFilistaKnapp(){
+  /* v34.15: alltid Windows dialog – den enda bevisat säkra listningen */
+  $("filistaInput").click();
+}
+async function lasFilkatalog(){
+  /* v35.0: las Power Automate-flodets katalogfil filkatalog.txt i registermappen.
+     EN fillasning per synk = bevisat saker; ingen mapp-listning, ingen frysrisk. */
+  if(webbMode || !sharedDir) return;
+  try{
+    const fh = await sharedDir.getFileHandle("filkatalog.txt");
+    const f = await fh.getFile();
+    if(!f.size) return;
+    const text = await f.text();
+    if(!text || !text.trim()) return;
+    if(window._filkatalogSenast === text) return; /* oforandrad - hoppa over */
+    window._filkatalogSenast = text;
+    const proj = data.projects || [];
+    const mappNamn = (p)=>{ const fl = (p.filer||[]).find(x=>x.folderLink && x.mapp); return fl? fl.mapp.split("/").filter(Boolean).pop() : null; };
+    const perProj = {};
+    for(let rad of text.split(/\r?\n/)){
+      rad = rad.trim();
+      if(!rad || rad.charAt(0) === "#") continue; /* # = kommentarrad fran flodet */
+      const del = rad.split("|");
+      const sokvag = (del[0]||"").replace(/\\/g, "/").trim();
+      const dt = (del[1]||"").trim();
+      const sz = parseInt((del[2]||"").replace(/\D/g,""), 10) || 0;
+      const parts = sokvag.split("/").filter(Boolean);
+      if(!parts.length) continue;
+      if(/^projektdata.*\.json$/i.test(parts[parts.length-1])) continue;
+      let traff = null, skjut = 0;
+      for(const p of proj){
+        const mn = mappNamn(p); if(!mn) continue;
+        const idx = parts.indexOf(mn);
+        if(idx >= 0 && idx < parts.length-1){ traff = p; skjut = idx; break; }
+      }
+      if(!traff) continue;
+      const under = parts.slice(skjut+1).join("/");
+      if(!under || /(^|\/)projektfiler(\/|$)/i.test(under)) continue;
+      (perProj[traff.id] = perProj[traff.id] || []).push({p: under, s: sz, d: dt});
+    }
+    const ids = Object.keys(perProj);
+    if(!ids.length) return;
+    let n = 0;
+    for(const id of ids){
+      const p = proj.find(x=>x.id===id);
+      if(!p) continue;
+      p.filista = { t: Date.now(), rot: mappNamn(p), filer: perProj[id] };
+      markP(p); n++;
+    }
+    persist(); render();
+    if(currentDetail) openDetail(currentDetail);
+    toast("📥 Automatisk filkatalog hämtad från Power Automate: " + n + " projekt uppdaterade.");
+  }catch(e){}
+}
+
 function uppdateraFilista(ev){
   const fils = ev.target && ev.target.files? ev.target.files : [];
   if(!fils || !fils.length){ return; }
-  const p = getDetail(); if(!p) return;
-  const ut = [];
-  for(const fl of fils){
-    const rel = String(fl.webkitRelativePath||fl.name||"");
-    const d = rel.split("/");
-    d.shift(); /* rotmappens namn bort */
-    const under = d.join("/");
-    if(!under || /(^|\/)projektfiler(\/|$)/i.test(under)) continue;
-    ut.push({p: under, s: fl.size||0, d: fl.lastModified? new Date(fl.lastModified).toISOString().slice(0,10) : ""});
+  const root = String((fils[0] && fils[0].webkitRelativePath)||"").split("/")[0] || "";
+  const proj = data.projects || [];
+  const mappNamn = (p)=>{ const f = (p.filer||[]).find(x=>x.folderLink && x.mapp); return f? f.mapp.split("/").filter(Boolean).pop() : null; };
+  const enkelt = proj.find(p=> mappNamn(p) === root);
+  if(enkelt){
+    const ut = [];
+    for(const fl of fils){
+      const d = String(fl.webkitRelativePath||"").split("/"); d.shift();
+      const under = d.join("/");
+      if(!under || /(^|\/)projektfiler(\/|$)/i.test(under) || /^projektdata.*\.json$/i.test(under.split("/").pop())) continue;
+      ut.push({p: under, s: fl.size||0, d: fl.lastModified? new Date(fl.lastModified).toISOString().slice(0,10) : ""});
+    }
+    enkelt.filista = { t: Date.now(), rot: (enkelt.namn||root), filer: ut };
+    markP(enkelt);
+    renderFiler(enkelt);
+    try{ saveAll(); }catch(e){}
+    toast("\ud83d\udce5 Katalogen uppdaterad f\u00f6r " + (enkelt.namn||root) + ": " + ut.length + " filer.");
+    ev.target.value = "";
+    return;
   }
-  p.filista = { t: Date.now(), filer: ut };
-  markP(p);
-  renderFiler(p); /* visa direkt \u2013 sparfel ska aldrig stoppa visningen */
-  try{ saveAll(); }
-  catch(e){ toast("\u26a0 Katalogen visas men kunde inte sparas till mappen: " + (e.message||e)); }
-  toast("\ud83d\udce5 Filkatalogen uppdaterad: " + ut.length + " filer sparade i projektet \u2013 syns f\u00f6r alla direkt.");
+  /* valdes en överordnad mapp: fördela filerna på ALLA projekt med mapplänk */
+  const perProj = {};
+  for(const fl of fils){
+    const parts = String(fl.webkitRelativePath||"").split("/").filter(Boolean);
+    parts.shift(); /* rot */
+    if(!parts.length || /^projektdata.*\.json$/i.test(parts[parts.length-1])) continue;
+    let traff = null, skjut = 0;
+    for(const p of proj){
+      const mn = mappNamn(p); if(!mn) continue;
+      const idx = parts.indexOf(mn);
+      if(idx >= 0 && idx < parts.length-1){ traff = p; skjut = idx; break; }
+    }
+    if(!traff) continue;
+    const under = parts.slice(skjut+1).join("/");
+    if(!under || /(^|\/)projektfiler(\/|$)/i.test(under)) continue;
+    (perProj[traff.id] = perProj[traff.id] || []).push({p: under, s: fl.size||0, d: fl.lastModified? new Date(fl.lastModified).toISOString().slice(0,10) : ""});
+  }
+  const ids = Object.keys(perProj);
+  if(!ids.length){ toast("\u26a0 Hittade inga projektmappar i valet \u2013 v\u00e4lj en projektmapp eller huvudmappen som inneh\u00e5ller dem."); ev.target.value = ""; return; }
+  for(const id of ids){
+    const p = proj.find(x=>x.id===id);
+    p.filista = { t: Date.now(), rot: mappNamn(p), filer: perProj[id] };
+    markP(p);
+  }
+  const cur = getDetail(); if(cur) renderFiler(cur);
+  try{ saveAll(); }catch(e){}
+  toast("\ud83d\udce5 Uppdaterade kataloger f\u00f6r " + ids.length + " projekt.");
   ev.target.value = "";
 }
 function filistaRad(p, i, x){
   const kb = (x.s||0)/1024;
-  return '<div class="file-row"><span>\ud83d\udcc4</span>' +
+  return '<div class="file-row"><span>' + filIkonG(x.p.split("/").pop()) + '</span>' +
     '<span style="flex:1;cursor:pointer;color:#3d5a2b" onclick="oppnaFilistaFil(\'' + p.id + '\',' + i + ')">' + esc(x.p) + '</span>' +
     '<span style="color:var(--muted);font-size:.78rem;white-space:nowrap">' + (kb > 1024? (kb/1024).toFixed(1) + " MB" : Math.round(kb) + " kB") + (x.d? " \u00b7 " + x.d : "") + '</span></div>';
 }
@@ -2941,236 +3102,128 @@ function renderFilista(p){
   const kanOppna = !!f;
   const dt = new Date(p.filista.t||0);
   let html = '<div style="margin-top:14px;padding-top:10px;border-top:1px dashed var(--muted)">';
-  html += '<b>\ud83d\udcc1 Filkatalog fr\u00e5n projektmappen</b> <span style="color:var(--muted);font-size:.78rem">(uppdaterad ' +
-    dt.toLocaleDateString("sv-SE") + " kl " + dt.toLocaleTimeString("sv-SE",{hour:"2-digit",minute:"2-digit"}) + ' \u2013 \u00e5teruppdatera med knappen \ud83d\udce5 Uppdatera fillista)</span>';
+  html += '<b>📁 Filkatalog fr\u00e5n ' + esc((p.filista.rot||"projektmappen")) + '</b> <span style="color:var(--muted);font-size:.78rem">(uppdaterad ' +
+    dt.toLocaleDateString("sv-SE") + " kl " + dt.toLocaleTimeString("sv-SE",{hour:"2-digit",minute:"2-digit"}) + ' \u2013 \u00e5teruppdateras automatiskt med Auto-lista)</span>';
   if(!kanOppna){ html += '<div style="font-size:.78rem;color:#b45309;margin-top:4px">Koppla projektmappen f\u00f6r att kunna \u00f6ppna filerna direkt h\u00e4rifr\u00e5n.</div>'; }
-  html += '<div style="margin-top:6px">' + p.filista.filer.map((x,i)=> filistaRad(p, i, x)).join("") + '</div></div>';
+  /* bygg trad: en nod per undermapp, filerna behaller sitt index i p.filista.filer */
+  const rot = { mappar: {}, filer: [] };
+  (p.filista.filer||[]).forEach((x, ix)=>{
+    const d = String(x.p||"").split("/").filter(Boolean);
+    let nod = rot;
+    for(let i=0;i<d.length-1;i++){
+      nod = nod.mappar[d[i]] = nod.mappar[d[i]] || { mappar: {}, filer: [] };
+    }
+    nod.filer.push({ x: x, ix: ix });
+  });
+  let idn = 0;
+  function ritaRadFil(x, ix, djup){
+    const namn = String(x.p||"").split("/").pop();
+    const kb = (x.s||0)/1024;
+    return '<div class="file-row" style="padding-left:' + (14 + djup*18) + 'px"><span>' + filIkonG(namn) + '</span>' +
+      '<span style="flex:1;cursor:pointer;color:#3d5a2b" onclick="oppnaFilistaFil(\'' + p.id + '\',' + ix + ')">' + esc(namn) + '</span>' +
+      '<span style="color:var(--muted);font-size:.78rem;white-space:nowrap">' + (kb > 1024? (kb/1024).toFixed(1) + " MB" : Math.round(kb) + " kB") + (x.d? " \u00b7 " + x.d : "") + '</span></div>';
+  }
+  function ritaNod(nod, djup){
+    let ut = "";
+    for(const mappNamn of Object.keys(nod.mappar)){
+      const m = nod.mappar[mappNamn];
+      idn++;
+      const mittId = "fk-" + idn;
+      const antal = raknaNod(m);
+      ut += '<div class="file-row" style="padding-left:' + (14 + djup*18) + 'px;cursor:pointer" onclick="filistaVaxla(\'' + mittId + '\',this)">' +
+        '<span>\ud83d\udcc1</span><span style="flex:1"><b>' + esc(mappNamn) + '</b></span>' +
+        '<span style="color:var(--muted);font-size:.78rem">' + antal + ' filer <span class="fk-pil">\u25b8</span></span></div>';
+      ut += '<div id="' + mittId + '" style="display:none">' + ritaNod(m, djup+1) + '</div>';
+    }
+    for(const ff of nod.filer){ ut += ritaRadFil(ff.x, ff.ix, djup); }
+    return ut;
+  }
+  function raknaNod(nod){
+    let n = (nod.filer||[]).length;
+    for(const k of Object.keys(nod.mappar)) n += raknaNod(nod.mappar[k]);
+    return n;
+  }
+  html += '<div style="margin-top:6px">' + ritaNod(rot, 0) + '</div></div>';
   return html;
+}
+function filistaVaxla(id, rad){
+  const el = document.getElementById(id);
+  if(!el) return;
+  const oppen = el.style.display !== "none";
+  el.style.display = oppen? "none" : "";
+  const pil = rad.querySelector(".fk-pil");
+  if(pil) pil.textContent = oppen? "\u25b8" : "\u25be";
+}
+function autoKatalogOppnaUtforskare(delar, namn){
+  try{
+    const relMapp = delar.slice(0, delar.length-1).join("/");
+    const abs = appBaseDir() + "\\" + relMapp.split("/").filter(Boolean).join("\\");
+    const uri = "search-ms:query=" + encodeURIComponent(namn) + "&crumb=location:" + encodeURIComponent(abs) + "&displayname=" + encodeURIComponent(namn);
+    window.location.href = uri;
+    toast("\ud83d\udcc1 \u00d6ppnar Utforskaren p\u00e5 filen \u201d" + namn + "\u201d – dubbelklicka den d\u00e4r s\u00e5 den startar i " + filTypNamn(namn) + ".");
+  }catch(e2){ toast("\u26a0 Filen kunde inte \u00f6ppnas."); }
+}
+function spUrlFromAbs(abs){
+  /* v34.4: Office Online-adress byggs fran filens lokala plats via er kanda SharePoint-plats */
+  const SP_PREFIX = "https://kommunsamverkan.sharepoint.com/teams/UPP-SSF-Tekniskagemensamt-VA/Delade%20dokument";
+  const d = String(abs||"").split("\\").filter(Boolean);
+  let i = -1;
+  for(let k=0;k<d.length;k++){ if(/^UPP-SSF/i.test(d[k])){ i = k; break; } }
+  if(i < 0 || i >= d.length-1) return null;
+  return SP_PREFIX + "/" + d.slice(i+1).map(x=>encodeURIComponent(x)).join("/");
 }
 function oppnaFilistaFil(pid, ix){
   const p = (data.projects||[]).find(x=>x.id===pid); if(!p) return;
   const f = (p.filer||[]).find(x=>x.folderLink && x.mapp);
-  if(!f || !p.filista || !p.filista.filer[ix]){ toast("\u26a0 Koppla projektmappen f\u00f6rst \u2013 d\u00e5 kan filerna \u00f6ppnas h\u00e4rifr\u00e5n."); return; }
+  if(!f || !p.filista || !p.filista.filer[ix]){ toast("\u26a0 Koppla projektmappen f\u00f6rst."); return; }
   const rel = p.filista.filer[ix].p;
-  const abs = appBaseDir() + "\\" + f.mapp.split("/").filter(Boolean).join("\\") + "\\" + rel.split("/").filter(Boolean).join("\\");
-  const url = "file:///" + abs.split("\\").filter(Boolean).map(seg=>encodeURIComponent(seg)).join("/");
-  fetch(url).then(r=>{ if(!r.ok) throw Error("HTTP " + r.status); return r.blob(); })
-    .then(b=>{
-      const u = URL.createObjectURL(b);
-      const namn = rel.split("/").pop();
-      if(/\.(pdf|png|jpe?g|gif|bmp|webp|svg|txt|md)$/i.test(namn)) window.open(u, "_blank");
-      else{ const a = document.createElement("a"); a.href = u; a.download = namn; a.click(); toast("\u2913\ufe0f Laddar ner: " + namn + " \u2013 \u00f6ppna den fr\u00e5n nedladdningarna."); }
-      setTimeout(()=>URL.revokeObjectURL(u), 60000);
-    })
-    .catch(e=>toast("\u26a0 Filen kunde inte \u00f6ppnas: " + (e.message||e)));
+  const namn = rel.split("/").pop();
+  const delar = f.mapp.split("/").filter(Boolean).concat(rel.split("/").filter(Boolean));
+  (async ()=>{
+    /* vagn 1: filhandtag fran gemensamma mappen (snabbast) */
+    if(sharedDir){
+      try{
+        let dh = sharedDir;
+        for(let i=0;i<delar.length-1;i++){ dh = await dh.getDirectoryHandle(delar[i]); }
+        const fh = await dh.getFileHandle(delar[delar.length-1]);
+        const file = await fh.getFile();
+        const url = URL.createObjectURL(file);
+        window.open(url, "_blank");
+        toast("\ud83d\udcc4 \u00d6ppnar " + namn + ".");
+        setTimeout(()=>URL.revokeObjectURL(url), 120000);
+        return;
+      }catch(e){}
+    }
+    /* v34.2: Office-filer (Word/Excel/PowerPoint) oppnas via Utforskaren-pa-filen
+       (ms-protokollet visade sig opalitligt pa dessa maskiner; Utforskarvagen ar bevisad) */
+    if(arOfficeFil(namn)){
+      /* v34.4: Office Online-adress byggs fran filens faktiska plats (oberoende av gamla registerlanken) */
+      const abs = appBaseDir() + "\\" + delar.join("\\");
+      const url = spUrlFromAbs(abs);
+      if(url){
+        window.open(url + "?web=1", "_blank");
+        toast("\ud83d\udcc4 \u00d6ppnar i " + filTypNamn(namn) + " Online \u2013 sparar till originalfilen.");
+        return;
+      }
+      autoKatalogOppnaUtforskare(delar, namn); return;
+    }
+    /* v34.6: PDF/bilder/text oppnas direkt via filens adress; reserv = Utforskaren */
+    const abs = appBaseDir() + "\\" + delar.join("\\");
+    const filUrl = mappPathToFileUrl(abs);
+    if(filUrl){
+      const w = window.open(filUrl, "_blank");
+      if(w){ toast("\ud83d\udcc4 \u00d6ppnar " + namn + "."); return; }
+    }
+    autoKatalogOppnaUtforskare(delar, namn);
+
+  })();
 }
 
 async function toggleFolderFiles(fid, tvinga){
-  const p = getDetail(); if(!p) return;
-  const f = (p.filer||[]).find(x=>x.id===fid); if(!f || (!f.folderLink && !f.externMapp)) return;
-  const box = $("fold-"+fid); if(!box) return;
-  if(box.dataset.open === "1" && tvinga !== true){ box.style.display = "none"; box.dataset.open = ""; return; }
-  if(webbMode && f.externMapp){ toast("\u26a0 Externa mapp-l\u00e4nkar fungerar bara i skrivbordsl\u00e4get – i SharePoint-l\u00e4get anv\u00e4nds \ud83d\udcc2 Koppla projektmapp."); return; }
-  if(!f.externMapp && !sharedDir && !webbMode){ toast("\u26a0 Anslut den gemensamma mappen (\ud83d\udcc1) f\u00f6rst."); return; }
-  const cur = (mappCur[fid]||"").replace(/^\/+/, "").replace(/\/+$/, "");
-  try{
-    const it = [];
-    const dirt = [];
-    let lasta = 0, totalt = 0;
-    const bas = f.externMapp? (cur? cur + "/" : "") : (f.mapp? (f.mapp + "/" + (cur? cur + "/" : "")) : (cur? cur + "/" : ""));
-    if(webbMode){
-      /* v30.0: inneh\u00e5llet h\u00e4mtas via SharePoint REST \u2013 EN niv\u00e5, noll lokala OneDrive-l\u00e4sningar (frysfixen) */
-      const res = await spMappLista(cur? ((f.mapp? f.mapp + "/" : "") + cur) : f.mapp);
-      res.mappar.forEach(n=>{ if(n !== "Forms") dirt.push({path: bas + n, namn: n}); });
-      res.filer.forEach(x=>{
-        if(/^projektdata.*\.json$/i.test(x.namn)) return;
-        it.push({path: bas + x.namn, namn: x.namn, filnamn: x.namn, storlek: x.storlek, sist: x.sist});
-      });
-      lasta = it.length + dirt.length;
-    } else {
-    let dh;
-    if(f.externMapp){
-      if(!projMappHandles[f.id]){
-        let sparad = null;
-        try{ sparad = await idbGet("extMapp-"+f.id); }catch(e){}
-        if(sparad){
-          try{
-            let perm = await sparad.queryPermission({mode:"readwrite"});
-            if(perm !== "granted") perm = await sparad.requestPermission({mode:"readwrite"});
-            if(perm === "granted"){ projMappHandles[f.id] = sparad; toast("🔌 Projektmappen återansluten: " + sparad.name); }
-          }catch(e){}
-        }
-        if(!projMappHandles[f.id]){
-          const dir = await window.showDirectoryPicker({mode:"readwrite"});
-          projMappHandles[f.id] = dir;
-          try{ await idbSet("extMapp-"+f.id, dir); }catch(e){}
-          toast("🔌 Projektmappen återansluten: " + dir.name);
-        }
-      }
-      dh = projMappHandles[f.id];
-      for(const part of cur.split("/").filter(Boolean)){ dh = await dh.getDirectoryHandle(part); }
-    } else {
-      /* v32.0 FRYSFIX: mappl\u00e4nkar l\u00e4ses via fil-protokollet – inte fill\u00e4s-API:t */
-      const relSok = ((f.mapp? f.mapp + (cur? "/" + cur : "") : (cur||""))).replace(/^\/+|\/+$/g, "");
-      const absSok = appBaseDir() + (relSok? "\\" + relSok.split("/").filter(Boolean).join("\\") : "");
-      const posterF = await lasMappViaFetch(absSok);
-      posterF.forEach(x=>{
-        if(/^projektdata.*\.json$/i.test(x.namn)) return;
-        if(x.arMapp) dirt.push({path: bas + x.namn, namn: x.namn});
-        else it.push({path: bas + x.namn, namn: x.namn, filnamn: x.namn, storlek: null, sist: null});
-      });
-      lasta = it.length + dirt.length;
-
-    }
-    /* Bara AKUELL NIVA las (ingen rekursion) - ett klick pa "Visa filer" oppnar bara en mapp, inte hela tradet */
-    if(dh){
-    let lasAvbruten = false;
-    const lasStart = Date.now();
-    async function ga(node, pref){
-      for await (const e of node.values()){
-        totalt++;
-        if(totalt > 2500){ return; }
-        /* v31.0 FRYS-SKYDD: mikropaus var 50:e post + tidsvakt 10 s - en fastnad lasning avbryts */
-        if(totalt % 50 === 0){
-          await new Promise(r=>setTimeout(r, 0));
-          if(Date.now() - lasStart > 10000){ lasAvbruten = true; return; }
-        }
-        if(e.kind === "file"){
-          if(/^projektdata.*\.json$/i.test(e.name)) continue;
-          /* ENBART namn las - inga metadataanrop (storlek/datum) overhuvudtaget */
-          it.push({path: bas + pref + e.name, namn: pref + e.name, filnamn: e.name, storlek: null, sist: null});
-        } else if(e.kind === "directory"){
-          dirt.push({path: bas + pref + e.name, namn: pref + e.name});
-        }
-      }
-    }
-    await ga(dh, "");
-    if(lasAvbruten) toast("\u26a0 L\u00e4sningen avbr\u00f6ts \u2013 mappen \u00e4r stor eller online-only i OneDrive. Tryck \u21bb f\u00f6r att f\u00f6rs\u00f6ka l\u00e4sa f\u00e4rre filer \u00e4n en g\u00e5ng till, eller \u00f6ppna mappen i Utforskaren en stund och tryck sedan \u21bb.");
-    }
-    }
-    if(totalt > 2500) toast("\u26a0 Mappen \u00e4r mycket stor \u2013 listan \u00e4r begr\u00e4nsad till de f\u00f6rsta posterna.");
-    it.forEach((x,ix)=>{ x._ix = ix; if(f.externMapp) x.ext = fid; });
-    folderItems[fid] = it;
-    mappDirt[fid] = dirt;
-    /* --- tradvisning med filtrering, sortering och undermappar --- */
-    let nodNr = 0;
-    function byggTrad(listan){
-      const rot = {namn:"", sokvag:"", mappar:{}, filer:[]};
-      listan.forEach(x=>{
-        const delar = String(x.path||x.namn).split("/");
-        let nod = rot;
-        for(let i=0;i<delar.length-1;i++){
-          const n = delar[i];
-          if(!nod.mappar[n]) nod.mappar[n] = {namn:n, sokvag:(nod.sokvag? nod.sokvag+"/":"")+n, mappar:{}, filer:[]};
-          nod = nod.mappar[n];
-        }
-        nod.filer.push(x);
-      });
-      return rot;
-    }
-    function rakta(nod){
-      let n = nod.filer.length;
-      Object.values(nod.mappar).forEach(m=>{ n += rakta(m); });
-      return n;
-    }
-    function filIkon(namn){
-      if(/\.(pdf)$/i.test(namn||"")) return "\ud83d\udcd5";
-      if(arWordFil(namn)) return "\ud83d\udcd8";
-      if(arExcelFil(namn)) return "\ud83d\udcd7";
-      if(arPptFil(namn)) return "\ud83d\udcd9";
-      if(arOfficeFil(namn)) return "\ud83d\udcc4";
-      if(/\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(namn||"")) return "\ud83d\udcbc";
-      if(/\.(txt|csv|md)$/i.test(namn||"")) return "\ud83d\udcc3";
-      if(/\.(zip|rar|7z)$/i.test(namn||"")) return "\ud83d\udce6";
-      return "\ud83d\udcc4";
-    }
-    function storlekTxt(x){
-      if(x.storlek == null) return "";
-      if(x.storlek >= 1048576) return (x.storlek/1048576).toFixed(1) + " MB";
-      if(x.storlek > 0) return Math.max(1, Math.round(x.storlek/1024)) + " kB";
-      return "0 kB";
-    }
-    function sortVal(){
-      try{ return ($("mappSort-"+fid)||{}).value || "namn"; }catch(e){ return "namn"; }
-    }
-    function sokVal(){
-      try{ return (($("mappSok-"+fid)||{}).value||"").trim().toLowerCase(); }catch(e){ return ""; }
-    }
-    function filRad(x){
-      const meta = [storlekTxt(x), x.sist? new Date(x.sist).toLocaleDateString("sv-SE") : ""].filter(Boolean).join(" \u00b7 ");
-      const pappa = String(x.path||"").split("/").slice(0,-1).join("/");
-      return `<div class="file-row" style="margin:3px 0;display:flex;justify-content:space-between;gap:8px;align-items:center" draggable="true" ondragstart="mappFilDra(event,'${esc(fid)}',${x._ix})" ondragover="mappOver(event,this)" ondragleave="mappUt(event,this)" ondrop="mappFilSlapp(event,'${esc(fid)}','${esc(pappa)}',this)" title="Dra filen till en mapp f\u00f6r att flytta den">
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer" title="Klicka för att öppna: PDF/bilder öppnas i webbläsaren, Office-filer i Word/Excel Online" onclick="mappFilOppna('${esc(fid)}',${x._ix})">${filIkon(x.filnamn)} ${esc(x.filnamn)} <span style="color:var(--muted);font-size:.74rem">${meta}</span></span>
-        <span style="display:flex;gap:6px;flex-shrink:0">
-        ${ arOfficeFil(x.filnamn) && !x.ext? `<button class="mail-btn" style="border:none;cursor:pointer" title="\u00d6ppna i ${filTypNamn(x.filnamn)} Online" onclick="oppnaOfficeFil('${esc(fid)}',${x._ix},true)">${filIkonG(x.filnamn)} ${filTypNamn(x.filnamn)}</button>`:"" }
-        <button class="mail-btn" style="border:none;cursor:pointer" onclick="openFolderItemVisa('${esc(fid)}',${x._ix})">\u00d6ppna</button>
-        <button class="mail-btn" style="border:none;cursor:pointer" onclick="openFolderItem('${esc(fid)}',${x._ix})">H\u00e4mta</button></span></div>`;
-    }
-    function renderNod(nod, djup){
-      let html = "";
-      Object.values(nod.mappar).sort((a,b)=>a.namn.localeCompare(b.namn,"sv")).forEach(m=>{
-        nodNr++;
-        const idn = "mappnod-" + fid + "-" + nodNr;
-        html += `<div><div class="file-row" style="margin:3px 0;cursor:pointer;display:flex;justify-content:space-between;gap:6px;align-items:center" onclick="mappNodVaxla('${idn}',this)" ondragover="mappOver(event,this)" ondragleave="mappUt(event,this)" ondrop="mappFilSlapp(event,'${esc(fid)}','${esc(m.sokvag)}',this)" title="\u00d6ppna/st\u00e4ng \u2013 dra filer hit f\u00f6r att l\u00e4gga dem i mappen"><span style="padding-left:${djup*14}px"><span class="mapp-pil">\u25be</span> \ud83d\udcc1 <b>${esc(m.namn)}</b> <span style="color:var(--muted);font-size:.74rem">(${rakta(m)})</span></span></div><div id="${idn}" style="padding-left:${(djup+1)*14}px">${renderNod(m, djup+1)}</div></div>`;
-      });
-      const sorter = sortVal();
-      const filer = nod.filer.slice().sort((a,b)=>{
-        if(sorter === "datum") return (b.sist||0)-(a.sist||0);
-        if(sorter === "storlek") return (b.storlek||0)-(a.storlek||0);
-        return String(a.filnamn||"").localeCompare(String(b.filnamn||""), "sv");
-      });
-      html += filer.map(filRad).join("");
-      return html;
-    }
-    function ritaTrad(){ mappTradRita(fid); }
-    box.innerHTML = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
-      <input id="mappSok-${esc(fid)}" oninput="mappTradRita('${esc(fid)}')" placeholder="Filtrera filer i mappen\u2026" style="flex:1;min-width:120px;padding:5px 9px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:.8rem">
-      <select id="mappSort-${esc(fid)}" onchange="mappTradRita('${esc(fid)}')" style="padding:5px 7px;border:1px solid var(--border);border-radius:8px;font-size:.8rem">
-        <option value="namn">A\u2013\u00d6</option><option value="datum">Senast \u00e4ndrad</option><option value="storlek">Storlek</option>
-      </select>
-      ${!f.externMapp? `<button class="btn-sm secondary" onclick="nyUndermapp('${esc(fid)}')" title="Skapa en ny undermapp i projektmappen">\ud83d\udcc1+ Ny undermapp</button>` : ""}
-      <button class="btn-sm secondary" onclick="mappAvdoldaAllt('${esc(fid)}')" title="Tar bort alla raderade-markeringar f\u00f6r den h\u00e4r mappen \u2013 alla filer och undermappar syns igen (inget raderas i SharePoint)">\ud83d\udc41 R\u00e4tta mappen</button><button class="btn-sm secondary" id="mappDoldaBtn-${esc(fid)}" onclick="mappVisaDoldaVaxla('${esc(fid)}')" title="Papperskorgen \u2013 filer som raderats fr\u00e5n projektet (t\u00f6ms aldrig automatiskt, filerna finns kvar i SharePoint)"></button><button class="btn-sm secondary" onclick="toggleFolderFiles('${esc(fid)}',true)" title="L\u00e4s om listan fr\u00e5n mappen">\u21bb Uppdatera</button>
-    </div>
-    <div style="color:var(--muted);font-size:.74rem;margin:2px 0 6px">\ud83d\udd17 Kopplad mapp: ${esc(f.mapp || f.namn || "?")} <span style="opacity:.7">(s\u00f6kv\u00e4gen inom registermappen)</span></div>
-    <div id="mapplist-${esc(fid)}" ondragover="mappOver(event,this)" ondragleave="mappUt(event,this)" ondrop="mappFilSlapp(event,'${esc(fid)}','',this)" title="Dra filer hit f\u00f6r att l\u00e4gga dem i mappens rot"></div>
-    <div style="color:var(--muted);font-size:.75rem;margin:6px 0 0">L\u00e4ste: ${esc((f.mapp? f.mapp : "extern mapp") + (cur? " / " + cur : ""))} \u00b7 hittade ${it.length} filer + ${dirt.length} mappar \u00b7 tryck \u21bb efter \u00e4ndringar i Utforskaren.</div>`;
-    box.style.display = "block"; box.dataset.open = "1";
-    ritaTrad();
-  }catch(e){
-    /* Sj\u00e4lvlakning: om mappen inte hittas, leta upp en mapp med samma namn i registermappen och reparera kopplingen */
-    try{
-      if(e && e.name === "NotFoundError" && f.mapp && !f.externMapp && sharedDir){
-        const namnet = String(f.mapp).split("/").filter(Boolean).pop();
-        let nySokvag = null;
-        const kandidater = ["", "projektmappar/"];
-        for(const pre of kandidater){
-          try{
-            const d = await resolveDir(pre);
-            for await (const en of d.values()){
-              if(en.kind === "directory" && en.name && en.name.toLowerCase() === String(namnet||"").toLowerCase()){
-                nySokvag = (pre? pre + "/" : "") + en.name; break;
-              }
-            }
-          }catch(e2){}
-          if(nySokvag) break;
-        }
-        if(nySokvag && nySokvag !== f.mapp){
-          f.mapp = nySokvag; markP(p); autosave();
-          toast("\ud83d\udd27 Mappkopplingen reparerades automatiskt \u2013 mappen hittades p\u00e5: " + nySokvag);
-          return await toggleFolderFiles(fid, true);
-        }
-      }
-    }catch(e3){}
-    let orsak = "";
-    try{
-      const n = e && (e.name || "");
-      if(n === "NotFoundError") orsak = "mappen finns inte (flyttad eller omd\u00f6pt i Utforskaren?)";
-      else if(n === "NotAllowedError") orsak = "\u00e5tkomst nekad \u2013 tryck \ud83d\udcc1 Anslut igen och godk\u00e4nn";
-      else if(n === "SecurityError") orsak = "webbl\u00e4saren blockerar l\u00e4sning \u2013 anv\u00e4nd genv\u00e4gen med fil-\u00e5tkomst";
-      else orsak = (n? n + ": " : "") + (e.message || "");
-    }catch(e2){}
-    toast("\u26a0 Mappen kunde inte l\u00e4sas (" + orsak + "). Kontrollera att mappen finns i registermappen och att OneDrive \u00e4r synkat.");
-  }
+  /* v34.14: den gamla live-listningen av mappinnehall (som kunde lasa OneDrive-drivrutinen
+     pa moln-mappar) ar AVSTANGD. Mappens filer visas via filkatalogen (Auto-lista/Uppdatera
+     fillista) eller via Utforskaren-knappen. Skapande av undermapp m.m. fungerar som vanligt. */
+  toast("Filer i mappen visas via filkatalogen \u2013 tryck \ud83d\udce5 Uppdatera fillista, eller \ud83d\udcc2 \u00d6ppna i Utforskaren.");
 }
 async function downloadFromDir(dh, namn, visaNamn){
   const fh = await dh.getFileHandle(namn);
@@ -4337,7 +4390,7 @@ startSteg("l\u00e4ser lokalt minne\u2026");
   const b = document.getElementById("startBanner");
   if(b){ b.style.background = "#b91c1c"; b.textContent = "\u26a0 Startfel: " + (e && e.message? e.message : e) + " \u2013 ta bild p\u00e5 denna ruta och rapportera."; }
 }
-console.log('Projektregister v33.2 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
+console.log('Projektregister v35.0 startad. Om du ser denna rad i F12-konsolen k\u00f6r du r\u00e4tt fil.');
 function chipToggle(cb){
   const chip = cb.parentElement;
   if(chip) chip.classList.toggle("on", cb.checked);
@@ -4367,7 +4420,9 @@ try{
   ["dragleave","drop"].forEach(evname=>dz.addEventListener(evname, e=>{ if(evname==="drop"){ csharpDrop(e); } else { dz.classList.remove("hover"); } }));
   dz.addEventListener("click", ()=>connectFolder());
 })();
-setTimeout(()=>{ try{ autoConnect(); }catch(e){} }, 4000); /* mjukstart: lat sidan rendera klar fore mapplasning */
+setTimeout(()=>{ try{ autoConnect(); }catch(e){} }, 4000);
+try{ const ab = document.getElementById("autoFilistaBtn"); if(ab){ const pa = autoFilistaAktiv(); ab.textContent = (pa? "\u26a1" : "\u2139") + " Auto-lista: " + (pa? "P\u00c5" : "AV"); } }catch(e){}
+setInterval(()=>{ try{ autoFilistaTick(); }catch(e){} }, 600000); /* mjukstart: lat sidan rendera klar fore mapplasning */
 if(canFS && !data.hintShared){ setTimeout(()=>{ toast("💡 Tips: klicka på 📁 Anslut gemensam mapp (överst) och välj er SharePoint-mapp – du får en egen datafil (projektdata-dittnamn.json) och appen läser automatiskt in kollegors filer. Konfliktkopior skapas inte."); data.hintShared = true; persist(); }, 1500); }
 </script>
 </body>
